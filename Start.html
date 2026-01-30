@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Badge Realms - Cargando</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #0f0f23 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Estrellas animadas de fondo */
+        .stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* Contenedor principal */
+        .loading-container {
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Imagen principal */
+        .main-image {
+            max-width: 90vw;
+            max-height: 70vh;
+            width: auto;
+            height: auto;
+            border-radius: 15px;
+            box-shadow: 0 0 50px rgba(255, 165, 0, 0.3);
+            animation: glow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from {
+                box-shadow: 0 0 50px rgba(255, 165, 0, 0.3);
+            }
+            to {
+                box-shadow: 0 0 80px rgba(255, 165, 0, 0.6);
+            }
+        }
+
+        /* Botón de Start */
+        .start-button-container {
+            margin-top: 40px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .start-button {
+            position: relative;
+            background: linear-gradient(135deg, #ff6b35, #ffa500);
+            border: none;
+            padding: 20px 60px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 10px 30px rgba(255, 165, 0, 0.4);
+            transition: all 0.3s ease;
+            overflow: hidden;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .start-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .start-button:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(255, 165, 0, 0.6);
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+
+        .start-button:hover::before {
+            left: 100%;
+        }
+
+        .start-button:active {
+            transform: translateY(-2px) scale(1.02);
+        }
+
+        .button-text {
+            position: relative;
+            z-index: 2;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .button-glow {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+            animation: pulse-glow 2s infinite;
+            border-radius: 50%;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { 
+                opacity: 0.3;
+                transform: scale(0.8);
+            }
+            50% { 
+                opacity: 0.6;
+                transform: scale(1.2);
+            }
+        }
+
+        /* Texto de bienvenida */
+        .welcome-text {
+            margin-top: 30px;
+            color: rgba(255, 165, 0, 0.8);
+            font-size: 16px;
+            font-style: italic;
+            text-shadow: 0 0 10px rgba(255, 165, 0, 0.3);
+            animation: fade-in-out 3s infinite;
+        }
+
+        /* Partículas flotantes */
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #ffa500;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: float 6s infinite linear;
+        }
+
+        @keyframes fade-in-out {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        /* Controles de audio ocultos */
+        audio {
+            display: none;
+        }
+
+        /* Botón de audio */
+        .audio-control {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 165, 0, 0.2);
+            border: 2px solid #ffa500;
+            color: #ffa500;
+            padding: 10px 15px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .audio-control:hover {
+            background: rgba(255, 165, 0, 0.3);
+            transform: scale(1.05);
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        /* Responsivo */
+        @media (max-width: 768px) {
+            .main-image {
+                max-width: 95vw;
+                max-height: 60vh;
+            }
+            
+            .start-button {
+                font-size: 20px;
+                padding: 15px 40px;
+            }
+            
+            .welcome-text {
+                font-size: 14px;
+            }
+            
+            .audio-control {
+                top: 10px;
+                right: 10px;
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Estrellas de fondo -->
+    <div class="stars" id="stars"></div>
+    
+    <!-- Partículas flotantes -->
+    <div id="particles"></div>
+    
+    <!-- Control de audio -->
+    <button class="audio-control" id="audioBtn">🔊 Sonido</button>
+    
+    <!-- Audio -->
+    <audio id="backgroundMusic" loop>
+        <source src="badgerealmsintro.mp3" type="audio/mpeg">
+        Tu navegador no soporta el elemento de audio.
+    </audio>
+    
+    <!-- Contenedor principal -->
+    <div class="loading-container">
+        <!-- Imagen principal -->
+        <img src="badgerealms.png" alt="Badge Realms" class="main-image" id="mainImage">
+        
+        <!-- Botón de Start -->
+        <div class="start-button-container">
+            <button class="start-button" id="startBtn">
+                <span class="button-text">START</span>
+                <span class="button-glow"></span>
+            </button>
+        </div>
+        
+        <!-- Texto de bienvenida -->
+        <div class="welcome-text">
+            Presiona START para comenzar tu aventura
+        </div>
+    </div>
+
+    <script>
+        // Crear estrellas aleatorias
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            const numStars = 100;
+            
+            for (let i = 0; i < numStars; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                star.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // Crear partículas flotantes
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            
+            setInterval(() => {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDuration = (Math.random() * 3 + 4) + 's';
+                particlesContainer.appendChild(particle);
+                
+                // Remover partícula después de la animación
+                setTimeout(() => {
+                    particle.remove();
+                }, 6000);
+            }, 500);
+        }
+
+        // Control de audio
+        const audioBtn = document.getElementById('audioBtn');
+        const backgroundMusic = document.getElementById('backgroundMusic');
+        let isPlaying = false;
+
+        audioBtn.addEventListener('click', () => {
+            if (isPlaying) {
+                backgroundMusic.pause();
+                audioBtn.textContent = '🔇 Sonido';
+                isPlaying = false;
+            } else {
+                backgroundMusic.play().catch(e => {
+                    console.log('Error al reproducir audio:', e);
+                });
+                audioBtn.textContent = '🔊 Sonido';
+                isPlaying = true;
+            }
+        });
+
+        // Reproducir música automáticamente cuando sea posible
+        document.addEventListener('click', function() {
+            if (!isPlaying) {
+                backgroundMusic.play().catch(e => {
+                    console.log('Error al reproducir audio:', e);
+                });
+                audioBtn.textContent = '🔊 Sonido';
+                isPlaying = true;
+            }
+        }, { once: true });
+
+        // Botón de Start
+        const startBtn = document.getElementById('startBtn');
+        
+        startBtn.addEventListener('click', () => {
+            // Efecto de transición
+            document.body.style.transition = 'opacity 0.5s ease-out';
+            document.body.style.opacity = '0';
+            
+            // Redirigir a Historia.html después de la transición
+            setTimeout(() => {
+                window.location.href = 'Historia.html';
+            }, 500);
+        });
+
+        // Manejar errores de imagen
+        const mainImage = document.getElementById('mainImage');
+        mainImage.onerror = function() {
+            console.log('Error cargando la imagen badgerealms.png');
+        };
+
+        // Inicializar efectos
+        createStars();
+        createParticles();
+    </script>
+</body>
+</html>

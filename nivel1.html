@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WALT - Reino de Lava</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+        
+        #gameCanvas {
+            border: 4px solid #8B4513;
+            box-shadow: 0 0 40px rgba(255, 107, 53, 0.8);
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+            -ms-interpolation-mode: nearest-neighbor;
+        }
+        
+        /* HUD */
+        .game-hud {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.7);
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: 2px solid #ff6b35;
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+        
+        .pet-indicator {
+            display: none;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .pet-indicator.show {
+            display: flex;
+        }
+        
+        /* Controls */
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(139, 69, 19, 0.9);
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: 2px solid #D2691E;
+            font-size: 18px;
+            min-width: 600px;
+            text-align: center;
+            transition: all 0.5s ease;
+        }
+        
+        .controls.buddy-talking {
+            background: rgba(139, 69, 19, 0.95);
+            border-color: #FFD700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+        
+        .controls .buddy-icon {
+            font-size: 24px;
+            margin-right: 10px;
+            display: inline-block;
+            animation: buddyBounce 1s ease-in-out infinite;
+        }
+        
+        @keyframes buddyBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        
+        /* Messages */
+        .message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.8);
+            padding: 20px 40px;
+            border-radius: 10px;
+            border: 2px solid #fff;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 1000;
+            text-align: center;
+        }
+        
+        .message.show {
+            opacity: 1;
+        }
+        
+        /* Buddy Comments */
+        .buddy-comment {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            color: white;
+            font-size: 16px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(139, 69, 19, 0.9);
+            padding: 15px 20px;
+            border-radius: 10px;
+            border: 2px solid #D2691E;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 999;
+            max-width: 300px;
+            text-align: left;
+        }
+        
+        .buddy-comment.show {
+            opacity: 1;
+        }
+        
+        .buddy-comment::before {
+            content: '🐕 ';
+            font-size: 20px;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<audio id="musicanivel1" src="musicanivel1.mp3" autoplay loop></audio>
+
+    <div class="game-hud">
+        <div>❤️ HP: <span id="playerHP">100</span></div>
+        <div class="pet-indicator" id="petIndicator">
+            <span>🐕</span>
+            <span>Buddy</span>
+        </div>
+        <div>🏆 Puntos: <span id="score">0</span></div>
+    </div>
+    
+    <div class="controls">
+        <span id="controlsText">A/D o ← → mover | W/Espacio saltar | X atacar</span>
+    </div>
+    
+    <div class="message" id="message"></div>
+    <div class="buddy-comment" id="buddyComment"></div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const messageEl = document.getElementById('message');
+        const buddyCommentEl = document.getElementById('buddyComment');
+        const playerHPEl = document.getElementById('playerHP');
+        const scoreEl = document.getElementById('score');
+        const petIndicator = document.getElementById('petIndicator');
+        const controlsText = document.getElementById('controlsText');
+        const controlsEl = document.querySelector('.controls');
+        
+        // Configurar canvas para píxeles nítidos
+        ctx.imageSmoothingEnabled = false;
+        ctx.webkitImageSmoothingEnabled = false;
+        ctx.mozImageSmoothingEnabled = false;
+        ctx.msImageSmoothingEnabled = false;
+        
+        // Game state
+        let frame = 0;
+        let score = 0;
+        let pet = null;
+        let gamePhase = 'platformer'; // 'platformer', 'transition', 'battle', 'ending'
+        let tutorialStep = 0;
+        let tutorialComplete = false;
+        let canMove = false; // Bloquear movimiento durante tutorial
+        
+        // Battle state
+        let battleState = 'menu'; // 'menu', 'dodging', 'animating'
+        let playerBattleHP = 20;
+        let playerMaxBattleHP = 20;
+        let bossHP = 80;
+        let bossMaxHP = 80;
+        let soul = { x: 400, y: 400, size: 16 };
+        let bullets = [];
+        let battleBox = { x: 200, y: 250, width: 400, height: 150 };
+        let turnCount = 0;
+        let selectedOption = 0;
+        let damageNumbers = [];
+        
+        // Walt Robot Sprite
+        const waltSprite = {
+            width: 20,
+            height: 26,
+            pixels: []
+        };
+        
+        // Definir colores
+        const robotColors = {
+            empty: null,
+            white: '#ffffff',
+            lightGray: '#e8e8e8',
+            gray: '#c0c0c0',
+            darkGray: '#808080',
+            veryDark: '#404040',
+            black: '#000000',
+            blue: '#0088ff',
+            lightBlue: '#44aaff',
+            orange: '#ff8800',
+            darkOrange: '#cc6600',
+            red: '#ff4444'
+        };
+        
+        // Crear el sprite de Walt
+        function initWaltSprite() {
+            const spriteData = [
+                '    RR        RR    ',
+                '    OO        OO    ',
+                '    DD        DD    ',
+                '   VVVVVVVVVVVVVV   ',
+                '  VGGGGGGGGGGGGGGV  ',
+                ' VGWWWWWWWWWWWWWWGV ',
+                'VGWLLLLLLLLLLLLLLWGV',
+                'VGWLBBBBBBBBBBBBBLWGV',
+                'VGWLBBLSBBLSBBBBLWGV',
+                'VGWLBLSBLBLSBLBBLWGV',
+                'VGWLBBBBBBBBBBBBBLWGV',
+                'VGWLLLLLLLLLLLLLLWGV',
+                'VGWLLLLLLLLLLLLLLWGV',
+                'VGWLLL------LLLLLWGV',
+                'VGWLLLLLLLLLLLLLLWGV',
+                ' VGWWWWWWWWWWWWWWGV ',
+                '  VGGGGGGGGGGGGGGV  ',
+                '   VVVVVVVVVVVVV   ',
+                '     VVVVVVVV     ',
+                '    VGGGGGGGGV    ',
+                'OOOVWWWWWWWWWVOOO ',
+                'ODDVWLLLLLLLLWVDDO',
+                'ODDVWLRRLBBLOOWVDDO',
+                'OOOVWLLLLLLLLWVOOO',
+                '    VGGGGGGGGV    ',
+                '     VVVVVVVV     '
+            ];
+            
+            const colorMap = {
+                ' ': 'empty',
+                'W': 'white',
+                'L': 'lightGray',
+                'G': 'gray',
+                'D': 'darkGray',
+                'V': 'veryDark',
+                'B': 'black',
+                'b': 'blue',
+                'S': 'lightBlue',
+                'O': 'orange',
+                'o': 'darkOrange',
+                'R': 'red',
+                '-': 'black'
+            };
+            
+            waltSprite.pixels = spriteData.map(row => {
+                return row.split('').map(char => {
+                    const colorKey = colorMap[char] || 'empty';
+                    return robotColors[colorKey];
+                });
+            });
+        }
+        
+        // Pet sprite
+        const petSprite = {
+            width: 12,
+            height: 12,
+            pixels: [
+                '    BB  BB  ',
+                '   BCCBBCCB ',
+                '  BCCCCCCCB ',
+                ' BCCBCCBCCB ',
+                ' BCCCCCCCCCB',
+                'BCCCCCCCCCBB',
+                'BCCCCCCCCBBB',
+                'BCCCCCCCCCB ',
+                ' BBBBBBBBBB ',
+                ' B  B  B  B ',
+                ' B  B  B  B ',
+                '            '
+            ]
+        };
+        
+        const petColorMap = {
+            ' ': null,
+            'B': '#8B4513',
+            'C': '#D2691E'
+        };
+        
+        petSprite.pixelData = petSprite.pixels.map(row => {
+            return row.split('').map(char => petColorMap[char] || null);
+        });
+        
+        // Nuevo sprite enemigo mejorado (flama bebé)
+        const enemySprite = {
+            width: 16,
+            height: 20,
+            pixels: [
+                '     YYY     ',
+                '    YYYYY    ',
+                '   YOOOOOY   ',
+                '  YOOOOOOO   ',
+                '  OOORRROOO  ',
+                ' OORRRRRRO   ',
+                ' ORRRRRRRRO  ',
+                'ORRBBRRBBRO  ',
+                'ORRBBRRBBRRO ',
+                'ORRBBRRBBRO  ',
+                'ORRRRRRRRRRO ',
+                'ORRWWWWWRRO  ',
+                ' ORRRRRRRRO  ',
+                ' OORRRRRROO  ',
+                '  OOOOOOOOO  ',
+                '  OORRROOOO  ',
+                '   ORRROOO   ',
+                '   OOOOO     ',
+                '    OOO      ',
+                '              '
+            ]
+        };
+        
+        const enemyColorMap = {
+            ' ': null,
+            'Y': '#FFFF00',
+            'O': '#FFA500',
+            'R': '#FF6B35',
+            'B': '#000000',
+            'W': '#FFFFFF'
+        };
+        
+        enemySprite.pixelData = enemySprite.pixels.map(row => {
+            return row.split('').map(char => enemyColorMap[char] || null);
+        });
+        
+        // Nuevo sprite para Kudos-chan (basado en el diseño del segundo archivo)
+        const kudosChanSprite = {
+            width: 24,
+            height: 32,
+            pixels: [
+                '      SSSS      SSSS      ',
+                '     SYYYYS    SYYYYS     ',
+                '    SYYYYYYS  SYYYYYYS    ',
+                '   SYYYLLLYYSSYYLLLYYS   ',
+                '  SYYLLLLLLYYLLLLLLYYS  ',
+                '  SYLLLGGGLLLLGGGLLLYYS  ',
+                ' SYLLGGGGGLLLLGGGGGLLYS ',
+                ' SYLGGGGGGGGGGGGGGGGLLYS ',
+                'SYLGGGGGGGGGGGGGGGGGGLYS',
+                'SLGGGGGGGGGGGGGGGGGGGGLS',
+                'SLGGGGGGGGGGGGGGGGGGGGLS',
+                'SLGGGWWGGGGGGGGGWWGGGLS',
+                'SLGGWBBWGGGGGGGWBBWGGLS',
+                'SLGGWBBWGGGGGGGWBBWGGLS',
+                'SLGGGWWGGGGGGGGGWWGGGLS',
+                'SLRRGGGGGGGGGGGGGGGRRLS',
+                'SLGGGGGGGBBBBGGGGGGGGGLS',
+                'SLGGGGGGBWWWWBGGGGGGGGLS',
+                'SLGGGGGGBWPPWBGGGGGGGGLS',
+                'SLGGGGGGGBBBBGGGGGGGGGLS',
+                'SLGGGGGGGGGGGGGGGGGGGGLS',
+                'SYLGGGGGGGGGGGGGGGGGGLYS',
+                ' SYLLGGGGGGGGGGGGGGLLYS ',
+                ' SYYLLGGGGGGGGGGGLLYYS  ',
+                '  SYYOLLLLLLLLLLLOYYS   ',
+                '  SSYOOOOOOOOOOOOYSS    ',
+                '   SSYOOOOOOOOOOYYSS    ',
+                '    SSYYOOOOOOYYSS      ',
+                '     SSYYOOYYYSS        ',
+                '      SSYYYYYSS         ',
+                '       SSYYSS           ',
+                '        SSSS            '
+            ]
+        };
+        
+        const kudosColorMap = {
+            ' ': null,
+            'S': '#FFFACD',
+            'Y': '#FFFF99',
+            'L': '#FFED4B',
+            'G': '#FFD700',
+            'O': '#FFA500',
+            'W': '#FFFFFF',
+            'B': '#000000',
+            'R': '#FF69B4',
+            'P': '#FFB6C1'
+        };
+        
+        kudosChanSprite.pixelData = kudosChanSprite.pixels.map(row => {
+            return row.split('').map(char => kudosColorMap[char] || null);
+        });
+        
+        // Player
+        const player = {
+            x: 100,
+            y: 300,
+            width: 40,
+            height: 52,
+            vx: 0,
+            vy: 0,
+            speed: 6,
+            jumpPower: -15,
+            onGround: false,
+            hp: 100,
+            maxHp: 100,
+            facing: 1,
+            attacking: false,
+            attackCooldown: 0,
+            invulnerable: 0,
+            lavaResetter: 0,
+            powers: {
+                hasFireball: true,
+                hasSuperJump: false,
+                hasSpeed: false,
+                hasPet: false,
+                hasPTO: false,
+                hasCoffee: false,
+                hasPizza: false
+            }
+        };
+        
+        // Camera
+        const camera = {
+            x: 0,
+            y: 0
+        };
+        
+        // Arrays del juego
+        let platforms = [];
+        let lavaBubbles = [];
+        let fireballs = [];
+        let collectibles = [];
+        let backgroundElements = [];
+        let enemies = [];
+        
+        // Crear nivel
+        function createLevel() {
+            platforms = [];
+            collectibles = [];
+            backgroundElements = [];
+            enemies = [];
+            
+            // Plataforma inicial
+            platforms.push({ 
+                x: 0, 
+                y: 450, 
+                width: 300, 
+                height: 150,
+                type: 'stone'
+            });
+            
+            // Plataformas de transición para evitar saltos imposibles
+            platforms.push({ 
+                x: 320, 
+                y: 400, 
+                width: 150, 
+                height: 30,
+                type: 'stone'
+            });
+            
+            platforms.push({ 
+                x: 490, 
+                y: 350, 
+                width: 120, 
+                height: 30,
+                type: 'stone'
+            });
+            
+            // Buddy aparece al inicio
+            collectibles.push({
+                x: 150,
+                y: 390,
+                width: 40,
+                height: 40,
+                type: 'pet',
+                icon: '🐕',
+                color: '#8B4513',
+                power: 'companion',
+                collected: false,
+                bounce: 0,
+                isInitialBuddy: true
+            });
+            
+            // Contador de perritos adicionales (ya tenemos uno al inicio)
+            let petCount = 1;
+            
+            // Generar plataformas
+            for (let i = 0; i < 80; i++) {
+                const x = 650 + i * 170 + Math.random() * 60; // Volviendo a 170 base con 60 de variación
+                const y = 300 + Math.sin(i * 0.4) * 130; // 130 de variación vertical
+                const width = 110 + Math.random() * 70; // Ancho entre 110-180
+                const type = Math.random() > 0.75 ? 'crumbling' : 'stone';
+                
+                platforms.push({ x, y, width, height: 30, type });
+                
+                // Plataformas de seguridad cada cierto tiempo para evitar gaps imposibles
+                if (i % 10 === 0 && i > 0) { // Cada 10 plataformas
+                    const safeX = x - 100; // A 100 píxeles de distancia
+                    const safeY = y + 50; // Posición vertical intermedia
+                    platforms.push({ 
+                        x: safeX, 
+                        y: safeY, 
+                        width: 90, // Tamaño mediano
+                        height: 25, 
+                        type: 'stone',
+                        isSafety: true 
+                    });
+                }
+                
+                // Plataforma extra antes del final
+                if (i === 78) {
+                    platforms.push({ 
+                        x: x + 300, 
+                        y: 320, 
+                        width: 140, 
+                        height: 30,
+                        type: 'stone'
+                    });
+                }
+                
+                // Elementos de fondo
+                if (Math.random() > 0.5) {
+                    backgroundElements.push({
+                        type: 'volcano',
+                        x: x + Math.random() * 200 - 100,
+                        y: 500,
+                        size: 60 + Math.random() * 120
+                    });
+                }
+                
+                // Añadir enemigos (un poco más frecuentes)
+                if (i > 5 && i % 3 === 0 && Math.random() > 0.4) {
+                    enemies.push({
+                        x: x + width / 2 - 20,
+                        y: y - 60,
+                        width: 32,
+                        height: 40,
+                        vx: (Math.random() > 0.5 ? 1 : -1) * (1.5 + Math.random()),
+                        vy: 0,
+                        onGround: false,
+                        hp: 3,
+                        maxHp: 3,
+                        type: 'lavaBlob',
+                        alive: true,
+                        platformX: x,
+                        platformWidth: width,
+                        hitCooldown: 0,
+                        animFrame: Math.random() * 60
+                    });
+                }
+                
+                // Añadir coleccionables
+                if (i % 4 === 0) {
+                    const items = [
+                        { type: 'brain', icon: '🧠', color: '#e91e63', power: 'superJump', weight: 20 },
+                        { type: 'hustle', icon: '💪', color: '#4caf50', power: 'speed', weight: 20 },
+                        { type: 'growth', icon: '📈', color: '#2196f3', power: 'heal', weight: 20 },
+                        { type: 'kudos', icon: '🏆', color: '#ffc107', power: 'points', weight: 15 },
+                        { type: 'pto', icon: '🏖️', color: '#00CED1', power: 'special', weight: 10 },
+                        { type: 'coffee', icon: '☕', color: '#6F4E37', power: 'boost', weight: 8 },
+                        { type: 'pizza', icon: '🍕', color: '#FF6347', power: 'party', weight: 7 }
+                    ];
+                    
+                    // Control especial para perritos adicionales - máximo 1 más
+                    if (petCount < 2 && i > 40 && i < 60 && Math.random() > 0.95) {
+                        collectibles.push({
+                            x: x + width / 2 - 20,
+                            y: y - 60,
+                            width: 40,
+                            height: 40,
+                            type: 'pet',
+                            icon: '🐕',
+                            color: '#8B4513',
+                            power: 'companion',
+                            collected: false,
+                            bounce: Math.random() * Math.PI * 2,
+                            isClone: true
+                        });
+                        petCount++;
+                    } else {
+                        const random = Math.random() * 100;
+                        let accumulated = 0;
+                        let selectedItem = items[0];
+                        
+                        for (const item of items) {
+                            accumulated += item.weight;
+                            if (random < accumulated) {
+                                selectedItem = item;
+                                break;
+                            }
+                        }
+                        
+                        collectibles.push({
+                            x: x + width / 2 - 20,
+                            y: y - 60,
+                            width: 40,
+                            height: 40,
+                            ...selectedItem,
+                            collected: false,
+                            bounce: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+            }
+            
+            // Plataformas de aproximación al final
+            platforms.push({ 
+                x: 14600, 
+                y: 380, 
+                width: 130, 
+                height: 30,
+                type: 'stone'
+            });
+            
+            platforms.push({ 
+                x: 14800, 
+                y: 360, 
+                width: 130, 
+                height: 30,
+                type: 'stone'
+            });
+            
+            // Plataforma final
+            platforms.push({ 
+                x: 15000, 
+                y: 350, 
+                width: 400, 
+                height: 250,
+                type: 'stone'
+            });
+        }
+        
+        // Crear burbujas de lava
+        function createLavaBubbles() {
+            lavaBubbles = [];
+            for (let i = 0; i < 100; i++) {
+                lavaBubbles.push({
+                    x: Math.random() * 10000,
+                    y: 550 + Math.random() * 50,
+                    size: 5 + Math.random() * 15,
+                    speed: 0.5 + Math.random() * 2,
+                    offset: Math.random() * Math.PI * 2,
+                    type: Math.random() > 0.8 ? 'large' : 'small'
+                });
+            }
+        }
+        
+        // Sistema de tutorial de Buddy
+        function startBuddyTutorial() {
+            canMove = false;
+            tutorialStep = 1;
+            controlsEl.classList.add('buddy-talking');
+            nextTutorialStep();
+        }
+        
+        function nextTutorialStep() {
+            const tutorialMessages = [
+                { text: "¡Un perrito salvaje apareció!", duration: 3000 },
+                { text: "¡Hola! Soy Buddy. Sí, puedo hablar. No preguntes.", duration: 5000 },
+                { text: "Walt: ¡¿QUÉ?! ¡¿Un perro que habla?!", duration: 4000 },
+                { text: "Mira, parezco un buñuelo con patas, pero no me quejo...", duration: 5000 },
+                { text: "Pero tiene sentido, mi creadora también es una buñuela...con los graficos", duration: 5000 },
+                { text: "Escucha el tutorial: A/D o ← → para moverte", duration: 5000 },
+                { text: "W o Espacio para saltar, X para atacar con bolas de fuego", duration: 5000 },
+                { text: "Los items te darán poderes. El 🧠 mejora tu salto...", duration: 5000 },
+                { text: "El 💪 te hace más rápido, y el ☕... bueno, te vuelves loco.", duration: 5000 },
+                { text: "La 🍕 te da HP de felicidad. Es viernes todos los días aquí.", duration: 5000 },
+                { text: "Fun fact: Este portal se desbloquea cuando 5 personas te envían kudos.", duration: 6000 },
+                { text: "Por cierto... ¿ya registraste a tus hijos y mascotas en la plataforma?", duration: 6000 },
+                { text: "*guiño* Solo digo... puntos extra para el equipo. 😉", duration: 5000 },
+                { text: "Al final está el Rey Loco. Un kudos corrupto por Glitchy.", duration: 5500 },
+                { text: "Se autoproclamó rey del portal. Tiene complejo napoleónico digital.", duration: 5500 },
+                { text: "Te regeneraré HP mientras avanzas. ¡Vamos, campeón!", duration: 5000 },
+                { text: "¡Tutorial completo! Ahora puedes moverte. ¡Adelante!", duration: 4000 }
+            ];
+            
+            if (tutorialStep <= tutorialMessages.length) {
+                const message = tutorialMessages[tutorialStep - 1];
+                
+                // Mostrar en el área de controles
+                if (tutorialStep === 1) {
+                    controlsText.innerHTML = `<span class="buddy-icon">🐕</span><span>${message.text}</span>`;
+                } else if (message.text.includes("Walt:")) {
+                    controlsText.innerHTML = `<span style="font-size: 24px; margin-right: 10px;">😲</span><span>${message.text}</span>`;
+                } else {
+                    controlsText.innerHTML = `<span class="buddy-icon">🐕</span><span>Buddy: "${message.text}"</span>`;
+                }
+                
+                // Siguiente paso después del tiempo especificado
+                setTimeout(() => {
+                    tutorialStep++;
+                    if (tutorialStep <= tutorialMessages.length) {
+                        nextTutorialStep();
+                    } else {
+                        // Tutorial completo
+                        tutorialComplete = true;
+                        canMove = true;
+                        controlsEl.classList.remove('buddy-talking');
+                        controlsText.innerHTML = 'A/D o ← → mover | W/Espacio saltar | X atacar';
+                        showMessage('¡Ahora puedes moverte libremente!', 3000);
+                    }
+                }, message.duration);
+            }
+        }
+        
+        // Mostrar mensaje
+        function showMessage(text, duration = 2000) {
+            messageEl.textContent = text;
+            messageEl.classList.add('show');
+            
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, duration);
+        }
+        
+        // Mostrar comentario de Buddy
+        function showBuddyComment(text, duration = 4000) {
+            // Solo mostrar si el tutorial está completo
+            if (!tutorialComplete) return;
+            
+            controlsEl.classList.add('buddy-talking');
+            controlsText.innerHTML = `<span class="buddy-icon">🐕</span><span>Buddy: "${text}"</span>`;
+            
+            setTimeout(() => {
+                controlsEl.classList.remove('buddy-talking');
+                controlsText.innerHTML = 'A/D o ← → mover | W/Espacio saltar | X atacar';
+            }, duration);
+        }
+        
+        // Controles
+        const keys = {};
+        document.addEventListener('keydown', e => {
+            keys[e.key] = true;
+            
+            if (gamePhase === 'platformer') {
+                if ((e.key === 'x' || e.key === 'X') && player.powers.hasFireball && (player.attackCooldown <= 0 || player.powers.hasCoffee)) {
+                    player.attacking = true;
+                    player.attackCooldown = player.powers.hasCoffee ? 10 : 30; // Café reduce cooldown
+                    
+                    fireballs.push({
+                        x: player.x + (player.facing > 0 ? player.width : 0),
+                        y: player.y + player.height / 2,
+                        vx: player.facing * 10,
+                        size: 8,
+                        life: 60
+                    });
+                    
+                    // Si tiene café, disparo doble!
+                    if (player.powers.hasCoffee && Math.random() > 0.5) {
+                        setTimeout(() => {
+                            fireballs.push({
+                                x: player.x + (player.facing > 0 ? player.width : 0),
+                                y: player.y + player.height / 2 - 10,
+                                vx: player.facing * 12,
+                                size: 6,
+                                life: 60
+                            });
+                        }, 100);
+                    }
+                }
+            } else if (gamePhase === 'battle' && battleState === 'menu') {
+                if (e.key === 'ArrowLeft') {
+                    selectedOption = (selectedOption - 1 + 4) % 4;
+                } else if (e.key === 'ArrowRight') {
+                    selectedOption = (selectedOption + 1) % 4;
+                } else if (e.key === 'Enter' || e.key === 'z' || e.key === 'Z') {
+                    handleBattleOption(selectedOption);
+                }
+            }
+        });
+        
+        document.addEventListener('keyup', e => {
+            keys[e.key] = false;
+            if (e.key === 'x' || e.key === 'X') {
+                player.attacking = false;
+            }
+        });
+        
+        // Actualizar jugador
+        function updatePlayer() {
+            if (!canMove && tutorialStep > 0) return; // No mover durante tutorial
+            
+            if (player.invulnerable > 0) {
+                player.invulnerable--;
+            }
+            
+            if (player.lavaResetter > 0) {
+                player.lavaResetter--;
+                if (player.lavaResetter === 0) {
+                    resetPlayerPosition();
+                    showMessage('¡Regresaste a salvo!');
+                }
+                return;
+            }
+            
+            // Movimiento horizontal
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (keys['ArrowRight'] || keys['d'] || keys['D']) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx *= 0.8;
+            }
+            
+            // Salto
+            if ((keys['ArrowUp'] || keys['w'] || keys['W'] || keys[' ']) && player.onGround) {
+                player.vy = player.jumpPower;
+                player.onGround = false;
+            }
+            
+            // Gravedad
+            player.vy += 0.8;
+            
+            if (player.vy > 20) {
+                player.vy = 20;
+            }
+            
+            // Actualizar posición
+            player.x += player.vx;
+            player.y += player.vy;
+            
+            if (player.attackCooldown > 0) {
+                player.attackCooldown--;
+            }
+            
+            // Colisión con plataformas
+            player.onGround = false;
+            for (const platform of platforms) {
+                if (player.x < platform.x + platform.width &&
+                    player.x + player.width > platform.x &&
+                    player.y < platform.y + platform.height &&
+                    player.y + player.height > platform.y) {
+                    
+                    if (player.vy > 0 && player.y < platform.y) {
+                        player.y = platform.y - player.height;
+                        player.vy = 0;
+                        player.onGround = true;
+                        
+                        if (platform.type === 'crumbling' && !platform.crumbling) {
+                            platform.crumbling = true;
+                            platform.crumbleTime = 60;
+                        }
+                    }
+                }
+                
+                if (platform.crumbling) {
+                    platform.crumbleTime--;
+                    if (platform.crumbleTime <= 0) {
+                        platform.destroyed = true;
+                    }
+                }
+            }
+            
+            platforms = platforms.filter(p => !p.destroyed);
+            
+            // Coleccionables
+            collectibles.forEach(item => {
+                if (!item.collected &&
+                    player.x < item.x + item.width &&
+                    player.x + player.width > item.x &&
+                    player.y < item.y + item.height &&
+                    player.y + player.height > item.y) {
+                    
+                    item.collected = true;
+                    
+                    switch(item.type) {
+                        case 'brain':
+                            player.powers.hasSuperJump = true;
+                            player.jumpPower = -18;
+                            showMessage('🧠 ¡Brain Power! ¡Salto mejorado!');
+                            break;
+                        case 'hustle':
+                            player.powers.hasSpeed = true;
+                            player.speed = 8;
+                            showMessage('💪 ¡Hustle for the Muscle! ¡Velocidad aumentada!');
+                            break;
+                        case 'growth':
+                            player.hp = Math.min(player.hp + 30, player.maxHp);
+                            playerHPEl.textContent = player.hp;
+                            showMessage('📈 ¡Growth! ¡+30 HP!');
+                            break;
+                        case 'kudos':
+                            score += 100;
+                            scoreEl.textContent = score;
+                            showMessage('🏆 ¡+100 Kudos!');
+                            break;
+                        case 'pet':
+                            if (!player.powers.hasPet) {
+                                player.powers.hasPet = true;
+                                pet = {
+                                    x: player.x,
+                                    y: player.y,
+                                    vx: 0,
+                                    vy: 0,
+                                    targetX: player.x,
+                                    targetY: player.y
+                                };
+                                petIndicator.classList.add('show');
+                                
+                                if (item.isInitialBuddy) {
+                                    // Iniciar tutorial de Buddy
+                                    startBuddyTutorial();
+                                } else if (item.isClone) {
+                                    showMessage('🐕 ¿Otro Buddy? "¡Soy un bug del sistema! ¡Doble regeneración!"', 4000);
+                                }
+                            }
+                            break;
+                        case 'pto':
+                            player.powers.hasPTO = true;
+                            showMessage('🏖️ ¡Conseguiste un PTO! ¿Tal vez el Rey Loco lo quiera?');
+                            break;
+                        case 'coffee':
+                            player.powers.hasCoffee = true;
+                            player.attackCooldown = 0;
+                            showMessage('☕ ¡CAFÉ! ¡Disparo rápido activado! ¡Productividad al 200%!');
+                            break;
+                        case 'pizza':
+                            player.powers.hasPizza = true;
+                            showMessage('🍕 ¡Pizza de oficina! ¡Es viernes! ¡+50 HP de felicidad!');
+                            player.hp = Math.min(player.hp + 50, player.maxHp);
+                            playerHPEl.textContent = player.hp;
+                            break;
+                    }
+                }
+            });
+            
+            // Daño por lava
+            if (player.y > 520 && player.lavaResetter === 0) {
+                if (player.invulnerable === 0) {
+                    player.hp -= 10;
+                    player.invulnerable = 60;
+                    playerHPEl.textContent = Math.max(0, player.hp);
+                    
+                    if (player.hp <= 0) {
+                        resetPlayerPosition();
+                        showMessage('¡No te rindas! ¡Regresando a lugar seguro!');
+                    } else {
+                        showMessage('¡Cuidado con la lava!');
+                        player.vy = Math.min(player.vy, -5);
+                    }
+                }
+            }
+            
+            // Muerte por caída fuera del mundo
+            if (player.y > 700) {
+                resetPlayerPosition();
+                showMessage('¡Has caído demasiado lejos! ¡Regresando!');
+            }
+            
+            // Muerte por enemigos cuando HP llega a 0
+            if (player.hp <= 0 && player.lavaResetter === 0) {
+                resetPlayerPosition();
+                showMessage('¡Walt ha sido derrotado! ¡Pero nunca se rinde!');
+            }
+            
+            // Actualizar cámara
+            camera.x = player.x - canvas.width / 2;
+            camera.y = 0;
+            
+            // Victoria - Verificar que llegó al portal
+            if (player.x > 15100 && gamePhase === 'platformer') {
+                gamePhase = 'transition';
+                showMessage('💀 ¡Entrando al portal corrupto!', 2000);
+                setTimeout(() => {
+                    showMessage('⚠️ ¡EL REY LOCO TE ESPERA!', 2000);
+                    setTimeout(() => {
+                        gamePhase = 'battle';
+                        initBattle();
+                    }, 2000);
+                }, 2500);
+            }
+        }
+        
+        // Función para resetear la posición del jugador
+    function resetPlayerPosition() {
+        // 1. Restaurar HP y actualizar HUD
+        player.hp = player.maxHp;
+        playerHPEl.textContent = player.hp;
+
+        // 2. Resetear posición y velocidad
+        player.x = 100;
+        player.y = 300;
+        player.vx = 0;
+        player.vy = 0;
+
+        // 3. Resetear cámara
+        camera.x = 0;
+        camera.y = 0;
+
+        // 4. Invulnerabilidad breve
+        player.invulnerable = 120;
+
+        // 5. Volver a crear el nivel desde cero
+        createLevel();
+        createLavaBubbles();
+    }
+        
+        // Actualizar enemigos
+        function updateEnemies() {
+            enemies.forEach(enemy => {
+                if (!enemy.alive) return;
+                
+                // Actualizar animación de llama
+                enemy.animFrame++;
+                
+                if (enemy.hitCooldown > 0) {
+                    enemy.hitCooldown--;
+                }
+                
+                enemy.x += enemy.vx;
+                
+                if (enemy.x <= enemy.platformX || enemy.x >= enemy.platformX + enemy.platformWidth - enemy.width) {
+                    enemy.vx *= -1;
+                }
+                
+                enemy.x = Math.max(enemy.platformX, Math.min(enemy.x, enemy.platformX + enemy.platformWidth - enemy.width));
+                
+                // Colisión con el jugador
+                if (player.invulnerable === 0 &&
+                    player.x < enemy.x + enemy.width &&
+                    player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height &&
+                    player.y + player.height > enemy.y) {
+                    
+                    player.hp = Math.max(0, player.hp - 5);
+                    player.invulnerable = 60;
+                    playerHPEl.textContent = player.hp;
+                    showMessage('¡Ouch! ¡Te quemaste!');
+                    
+                    // Empujar al jugador
+                    const pushDirection = player.x < enemy.x ? -1 : 1;
+                    player.vx = pushDirection * 8;
+                    player.vy = -5;
+                    
+                    // Verificar muerte
+                    if (player.hp <= 0) {
+                        setTimeout(() => {
+                            resetPlayerPosition();
+                            showMessage('¡Walt ha sido derrotado por un enemigo! ¡Pero regresa más fuerte!');
+                        }, 500); // Pequeño delay para ver el efecto
+                    }
+                }
+            });
+            
+            // Colisión de bolas de fuego con enemigos
+            fireballs.forEach((fireball, fIndex) => {
+                enemies.forEach((enemy, eIndex) => {
+                    if (!enemy.alive) return;
+                    
+                    if (fireball.x < enemy.x + enemy.width &&
+                        fireball.x + fireball.size > enemy.x &&
+                        fireball.y < enemy.y + enemy.height &&
+                        fireball.y + fireball.size > enemy.y) {
+                        
+                        enemy.hp--;
+                        enemy.hitCooldown = 10;
+                        
+                        if (enemy.hp <= 0) {
+                            enemy.alive = false;
+                            score += 50;
+                            scoreEl.textContent = score;
+                            showMessage('¡Enemigo derrotado! +50 puntos');
+                        }
+                        
+                        fireballs.splice(fIndex, 1);
+                    }
+                });
+            });
+            
+            enemies = enemies.filter(enemy => enemy.alive);
+        }
+        
+        // Actualizar mascota
+        function updatePet() {
+            if (!pet) return;
+            
+            pet.targetX = player.x - 60 * player.facing;
+            pet.targetY = player.y + 10;
+            
+            const dx = pet.targetX - pet.x;
+            const dy = pet.targetY - pet.y;
+            
+            pet.vx = dx * 0.1;
+            pet.vy = dy * 0.1;
+            
+            pet.x += pet.vx;
+            pet.y += pet.vy;
+            
+            if (frame % 120 === 0 && player.hp < player.maxHp) {
+                player.hp = Math.min(player.hp + 2, player.maxHp);
+                playerHPEl.textContent = player.hp;
+                
+                // Comentarios aleatorios de Buddy (solo si completó el tutorial)
+                if (Math.random() > 0.7 && tutorialComplete && frame > 600) {
+                    const buddyComments = [
+                        "¿Sabías que el café aquí es instantáneo? Por eso es power-up.",
+                        "Este lugar necesita aire acondicionado... oh wait.",
+                        "¿Por qué las plataformas flotan? Preguntas existenciales.",
+                        "Si encuentras pizza, comparte. Es lo correcto.",
+                        "El PTO no funciona con jefes workahólicos. Trust me.",
+                        "Fun fact: Soy 90% pelo, 10% código.",
+                        "¿Ya enviaste kudos hoy? *guiño guiño*",
+                        "Mi creadora me dio 3 frames de animación.",
+                        "Al menos no soy un NFT. Eso sería vergonzoso.",
+                        "Las flamitas bebé son cute pero queman. Paradoja.",
+                        "Este nivel tiene más bugs que features. Es un feature.",
+                        "Tip: La lava no es jacuzzi. Lo aprendí por las malas.",
+                        "¿Notaste que Walt no tiene piernas? Solo ruedas. Wild.",
+                        "Si mueres, respawneas. Si yo muero... undefined.",
+                        "El Rey Loco cree que es rey. Spoiler: no lo es.",
+                        "¿Sabías que puedes saltar sobre enemigos? Yo no puedo, soy decorativo."
+                    ];
+                    const comment = buddyComments[Math.floor(Math.random() * buddyComments.length)];
+                    showBuddyComment(comment, 5000);
+                }
+            }
+        }
+        
+        // Actualizar elementos
+        function update() {
+            updatePlayer();
+            updatePet();
+            updateEnemies();
+            
+            // Actualizar bolas de fuego
+            fireballs = fireballs.filter(fireball => {
+                fireball.x += fireball.vx;
+                fireball.life--;
+                return fireball.life > 0 && fireball.x > camera.x - 100 && fireball.x < camera.x + 900;
+            });
+            
+            // Actualizar burbujas de lava
+            lavaBubbles.forEach(bubble => {
+                bubble.y = 550 + Math.sin(frame * 0.02 + bubble.offset) * 20;
+                
+                if (bubble.type === 'large' && Math.random() < 0.002) {
+                    for (let i = 0; i < 3; i++) {
+                        lavaBubbles.push({
+                            x: bubble.x + (Math.random() - 0.5) * 30,
+                            y: bubble.y,
+                            size: 3 + Math.random() * 5,
+                            speed: 2 + Math.random(),
+                            offset: Math.random() * Math.PI * 2,
+                            type: 'small',
+                            rising: true,
+                            riseSpeed: 2 + Math.random()
+                        });
+                    }
+                    bubble.type = 'popped';
+                }
+                
+                if (bubble.rising) {
+                    bubble.y -= bubble.riseSpeed;
+                    if (bubble.y < 450) {
+                        bubble.rising = false;
+                    }
+                }
+            });
+            
+            lavaBubbles = lavaBubbles.filter(b => b.type !== 'popped');
+        }
+        
+        // Dibujar sprite
+        function drawSprite(sprite, pixelData, x, y, scale = 2, flip = false) {
+            ctx.save();
+            
+            if (flip) {
+                ctx.translate(x + sprite.width * scale, y);
+                ctx.scale(-1, 1);
+                x = 0;
+            }
+            
+            for (let py = 0; py < pixelData.length; py++) {
+                for (let px = 0; px < pixelData[py].length; px++) {
+                    const color = pixelData[py][px];
+                    if (color) {
+                        ctx.fillStyle = color;
+                        ctx.fillRect(
+                            x + px * scale,
+                            y + py * scale,
+                            scale,
+                            scale
+                        );
+                    }
+                }
+            }
+            
+            ctx.restore();
+        }
+        
+        // Dibujar lava
+        function drawLava() {
+            const gradient = ctx.createLinearGradient(0, 500, 0, 600);
+            gradient.addColorStop(0, '#ff6b35');
+            gradient.addColorStop(0.3, '#ff4500');
+            gradient.addColorStop(0.6, '#dc143c');
+            gradient.addColorStop(1, '#8b0000');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 500, canvas.width, 100);
+            
+            // Superficie animada
+            for (let x = 0; x < canvas.width; x += 4) {
+                const waveHeight = Math.sin((x + frame * 3) * 0.02) * 12 + 
+                                 Math.sin((x + frame * 2) * 0.05) * 6;
+                const pixelColor = Math.random() > 0.5 ? '#ff8c00' : '#ff6347';
+                
+                ctx.fillStyle = pixelColor;
+                ctx.fillRect(x, 495 + waveHeight, 4, 4);
+                
+                if (Math.random() > 0.9) {
+                    ctx.fillStyle = '#ffd700';
+                    ctx.fillRect(x, 490 + waveHeight, 2, 2);
+                }
+            }
+            
+            // Burbujas de lava
+            lavaBubbles.forEach(bubble => {
+                const screenX = bubble.x - camera.x;
+                if (screenX > -50 && screenX < canvas.width + 50) {
+                    // Brillo
+                    ctx.save();
+                    ctx.globalAlpha = 0.6;
+                    const glowGradient = ctx.createRadialGradient(
+                        screenX, bubble.y, 0,
+                        screenX, bubble.y, bubble.size * 3
+                    );
+                    glowGradient.addColorStop(0, '#ffff00');
+                    glowGradient.addColorStop(0.5, '#ff6347');
+                    glowGradient.addColorStop(1, 'transparent');
+                    ctx.fillStyle = glowGradient;
+                    ctx.fillRect(
+                        screenX - bubble.size * 3,
+                        bubble.y - bubble.size * 3,
+                        bubble.size * 6,
+                        bubble.size * 6
+                    );
+                    ctx.restore();
+                    
+                    // Burbuja
+                    const bubbleGradient = ctx.createRadialGradient(
+                        screenX - bubble.size * 0.3, 
+                        bubble.y - bubble.size * 0.3, 
+                        0,
+                        screenX, bubble.y, bubble.size
+                    );
+                    bubbleGradient.addColorStop(0, '#ffffff');
+                    bubbleGradient.addColorStop(0.3, '#ffd700');
+                    bubbleGradient.addColorStop(1, '#ff8c00');
+                    
+                    ctx.fillStyle = bubbleGradient;
+                    ctx.beginPath();
+                    ctx.arc(screenX, bubble.y, bubble.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+        }
+        
+        // Renderizar juego principal
+        function render() {
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Fondo
+            const bgGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGradient.addColorStop(0, '#1a0a0a');
+            bgGradient.addColorStop(0.3, '#2c1810');
+            bgGradient.addColorStop(0.6, '#8B4513');
+            bgGradient.addColorStop(1, '#ff6b35');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Elementos de fondo (volcanes)
+            backgroundElements.forEach(element => {
+                const screenX = element.x - camera.x * 0.5;
+                
+                if (screenX > -200 && screenX < canvas.width + 200) {
+                    if (element.type === 'volcano') {
+                        ctx.fillStyle = '#2c1810';
+                        ctx.beginPath();
+                        ctx.moveTo(screenX - element.size/2, element.y);
+                        ctx.lineTo(screenX - element.size/4, element.y - element.size);
+                        ctx.lineTo(screenX + element.size/4, element.y - element.size);
+                        ctx.lineTo(screenX + element.size/2, element.y);
+                        ctx.closePath();
+                        ctx.fill();
+                        
+                        if (Math.sin(frame * 0.05 + element.x) > 0.5) {
+                            ctx.save();
+                            ctx.shadowColor = '#ff6b35';
+                            ctx.shadowBlur = 20;
+                            ctx.fillStyle = '#ff4500';
+                            ctx.fillRect(
+                                screenX - element.size/8,
+                                element.y - element.size - 10,
+                                element.size/4,
+                                10
+                            );
+                            ctx.restore();
+                        }
+                    }
+                }
+            });
+            
+            // Plataformas
+            platforms.forEach(platform => {
+                const screenX = platform.x - camera.x;
+                if (screenX + platform.width > -50 && screenX < canvas.width + 50) {
+                    // Sombra
+                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                    ctx.fillRect(screenX + 5, platform.y + 5, platform.width, platform.height);
+                    
+                    // Plataforma principal
+                    if (platform.type === 'crumbling' && platform.crumbling) {
+                        ctx.fillStyle = '#8B4513';
+                        const shake = Math.sin(platform.crumbleTime * 0.5) * 2;
+                        ctx.fillRect(screenX + shake, platform.y, platform.width, platform.height);
+                    } else {
+                        ctx.fillStyle = platform.type === 'crumbling' ? '#8B4513' : '#2c1810';
+                        ctx.fillRect(screenX, platform.y, platform.width, platform.height);
+                    }
+                    
+                    // Borde superior
+                    ctx.fillStyle = platform.type === 'crumbling' ? '#A0522D' : '#444';
+                    ctx.fillRect(screenX, platform.y, platform.width, 4);
+                    
+                    // Textura
+                    for (let i = 0; i < platform.width; i += 8) {
+                        for (let j = 0; j < platform.height; j += 8) {
+                            if (Math.random() > 0.7) {
+                                ctx.fillStyle = Math.random() > 0.5 ? '#654321' : '#3e2312';
+                                ctx.fillRect(screenX + i, platform.y + j, 4, 4);
+                            }
+                        }
+                    }
+                    
+                    // Contorno
+                    ctx.strokeStyle = platform.type === 'crumbling' ? '#D2691E' : '#1a0a0a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(screenX, platform.y, platform.width, platform.height);
+                }
+            });
+            
+            // Lava
+            drawLava();
+            
+            // Enemigos mejorados
+            enemies.forEach(enemy => {
+                if (!enemy.alive) return;
+                
+                const screenX = enemy.x - camera.x;
+                
+                if (enemy.hitCooldown > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.5;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(screenX, enemy.y, enemy.width, enemy.height);
+                    ctx.restore();
+                }
+                
+                // Efecto de llama parpadeante
+                ctx.save();
+                const flameIntensity = 0.8 + Math.sin(enemy.animFrame * 0.1) * 0.2;
+                ctx.globalAlpha = flameIntensity;
+                
+                // Glow de fuego
+                const glowGradient = ctx.createRadialGradient(
+                    screenX + enemy.width/2, 
+                    enemy.y + enemy.height/2, 
+                    0,
+                    screenX + enemy.width/2, 
+                    enemy.y + enemy.height/2, 
+                    enemy.width
+                );
+                glowGradient.addColorStop(0, 'rgba(255, 255, 0, 0.5)');
+                glowGradient.addColorStop(0.5, 'rgba(255, 107, 53, 0.3)');
+                glowGradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = glowGradient;
+                ctx.fillRect(
+                    screenX - enemy.width/2, 
+                    enemy.y - enemy.height/2, 
+                    enemy.width * 2, 
+                    enemy.height * 2
+                );
+                
+                // Dibujar sprite de flamita bebé
+                drawSprite(
+                    enemySprite,
+                    enemySprite.pixelData,
+                    screenX,
+                    enemy.y,
+                    2,
+                    enemy.vx < 0
+                );
+                ctx.restore();
+                
+                // Partículas de fuego
+                if (frame % 10 === 0) {
+                    ctx.fillStyle = ['#FFFF00', '#FFA500', '#FF6B35'][Math.floor(Math.random() * 3)];
+                    ctx.fillRect(
+                        screenX + enemy.width/2 + (Math.random() - 0.5) * enemy.width,
+                        enemy.y - Math.random() * 10,
+                        4,
+                        4
+                    );
+                }
+                
+                if (enemy.hp < enemy.maxHp) {
+                    ctx.fillStyle = '#ff0000';
+                    ctx.fillRect(screenX, enemy.y - 8, enemy.width * (enemy.hp / enemy.maxHp), 4);
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(screenX, enemy.y - 8, enemy.width, 4);
+                }
+            });
+            
+            // Coleccionables
+            collectibles.forEach(item => {
+                if (!item.collected) {
+                    const screenX = item.x - camera.x;
+                    const bounceY = item.y + Math.sin(frame * 0.05 + item.bounce) * 5;
+                    
+                    // Brillo
+                    ctx.save();
+                    ctx.shadowColor = item.color;
+                    ctx.shadowBlur = 20;
+                    ctx.fillStyle = item.color;
+                    ctx.globalAlpha = 0.3;
+                    ctx.beginPath();
+                    ctx.arc(screenX + 20, bounceY + 20, 30, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                    
+                    // Icono
+                    ctx.font = '32px Arial';
+                    ctx.fillText(item.icon, screenX + 4, bounceY + 30);
+                }
+            });
+            
+            // Walt (con efecto de parpadeo si es invulnerable)
+            if (player.invulnerable === 0 || Math.floor(frame / 5) % 2 === 0) {
+                drawSprite(
+                    waltSprite,
+                    waltSprite.pixels,
+                    player.x - camera.x,
+                    player.y,
+                    2,
+                    player.facing < 0
+                );
+            }
+            
+            // Mascota
+            if (pet) {
+                const bounce = Math.sin(frame * 0.1) * 2;
+                drawSprite(
+                    petSprite,
+                    petSprite.pixelData,
+                    pet.x - camera.x,
+                    pet.y + bounce,
+                    3
+                );
+                
+                if (frame % 60 === 0) {
+                    ctx.fillStyle = '#ff69b4';
+                    ctx.font = '16px Arial';
+                    ctx.fillText('❤️', pet.x - camera.x + 18, pet.y - 10);
+                }
+            }
+            
+            // Bolas de fuego
+            fireballs.forEach(fireball => {
+                const screenX = fireball.x - camera.x;
+                
+                ctx.save();
+                ctx.shadowColor = '#ff6b35';
+                ctx.shadowBlur = 15;
+                
+                // Fuego exterior
+                ctx.fillStyle = '#ff6b35';
+                ctx.beginPath();
+                ctx.arc(screenX, fireball.y, fireball.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Fuego interior
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(screenX, fireball.y, fireball.size * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Estela
+                ctx.globalAlpha = 0.5;
+                for (let i = 1; i < 4; i++) {
+                    ctx.fillStyle = '#ff6b35';
+                    ctx.beginPath();
+                    ctx.arc(
+                        screenX - fireball.vx * i * 2,
+                        fireball.y,
+                        fireball.size * (1 - i * 0.2),
+                        0,
+                        Math.PI * 2
+                    );
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            });
+            
+            // Portal final - copiar el código que pasaste
+            if (player.x > 14500) {
+                const portalX = 15200 - camera.x;
+                
+                for (let i = 0; i < 5; i++) {
+                    const colors = ['#ff00ff', '#00ffff', '#ffff00', '#00ff00', '#ff0000'];
+                    ctx.strokeStyle = colors[i];
+                    ctx.lineWidth = 3;
+                    ctx.save();
+                    ctx.globalAlpha = 0.6;
+                    
+                    const radius = 40 + i * 15 + Math.sin(frame * 0.05 + i) * 10;
+                    
+                    ctx.beginPath();
+                    ctx.arc(portalX, 300, radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                
+                ctx.save();
+                ctx.font = 'bold 20px Courier New';
+                ctx.fillStyle = '#fff';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.strokeText('SALIDA', portalX - 35, 250);
+                ctx.fillText('SALIDA', portalX - 35, 250);
+                ctx.restore();
+            }
+        }
+        
+        // Inicializar batalla
+        function initBattle() {
+            battleState = 'menu';
+            turnCount = 0;
+            selectedOption = 0;
+            soul.x = battleBox.x + battleBox.width / 2;
+            soul.y = battleBox.y + battleBox.height / 2;
+            bullets = [];
+            damageNumbers = [];
+            
+            playerHPEl.textContent = playerBattleHP;
+            controlsText.innerHTML = '← → Navegar menú | Enter/Z Seleccionar | Flechas mover alma';
+        }
+        
+        // Manejar opciones de batalla
+        function handleBattleOption(option) {
+            const options = ['fight', 'act', 'item', 'mercy'];
+            const action = options[option];
+        }
+        
+        // Inicializar batalla
+        function initBattle() {
+            battleState = 'menu';
+            turnCount = 0;
+            selectedOption = 0;
+            soul.x = battleBox.x + battleBox.width / 2;
+            soul.y = battleBox.y + battleBox.height / 2;
+            bullets = [];
+            damageNumbers = [];
+            
+            playerHPEl.textContent = playerBattleHP;
+            controlsText.textContent = '← → Navegar menú | Enter/Z Seleccionar | Flechas mover alma';
+        }
+        
+        // Manejar opciones de batalla
+        function handleBattleOption(option) {
+            const options = ['fight', 'act', 'item', 'mercy'];
+            const action = options[option];
+            
+            switch(action) {
+                case 'fight':
+                    battleState = 'animating';
+                    showMessage('⚔️ ¡Atacas al Rey Loco!');
+                    const damage = 15 + Math.floor(Math.random() * 10);
+                    bossHP = Math.max(0, bossHP - damage);
+                    
+                    damageNumbers.push({
+                        value: damage,
+                        x: 400,
+                        y: 100,
+                        life: 60,
+                        vy: -2
+                    });
+                    
+                    setTimeout(() => {
+                        if (bossHP <= 0) {
+                            endBattle(false);
+                        } else {
+                            startDodgePhase();
+                        }
+                    }, 1500);
+                    break;
+                    
+                case 'act':
+                    battleState = 'animating';
+                    showMessage('🔍 CHECK - El Rey Loco: ATK 20 DEF 10 - ¡Un kudos corrupto que se cree rey!');
+                    setTimeout(() => startDodgePhase(), 2000);
+                    break;
+                    
+                case 'item':
+                    let itemUsed = false;
+                    let itemMessage = '';
+                    
+                    if (player.powers.hasPTO) {
+                        battleState = 'animating';
+                        showMessage('🏖️ ¡Le ofreces el PTO al Rey Loco!', 2000);
+                        setTimeout(() => {
+                            showMessage('💢 "¡¿VACACIONES?! ¡UN REY NO TOMA VACACIONES!"', 2500);
+                            // Fase de ataque especial por ofrecer PTO
+                            setTimeout(() => {
+                                startSpecialPTOAttack();
+                            }, 2500);
+                        }, 2000);
+                        itemUsed = true;
+                    } else if (player.powers.hasCoffee && !itemUsed) {
+                        battleState = 'animating';
+                        showMessage('☕ ¡Le ofreces café al Rey Loco!', 2000);
+                        setTimeout(() => {
+                            showMessage('😵 "¡CAFÉ REAL! ¡NO ESE INSTANTÁNEO!" *se marea*', 2000);
+                            // El café hace al Rey Loco más lento por un turno
+                            setTimeout(() => startCoffeePhase(), 2000);
+                        }, 2000);
+                        itemUsed = true;
+                    } else if (player.powers.hasPizza && !itemUsed) {
+                        battleState = 'animating';
+                        showMessage('🍕 ¡Compartes pizza con el Rey Loco!', 2000);
+                        setTimeout(() => {
+                            showMessage('😋 "¡Pizza gratis! Tal vez no eres tan malo..." *se calma*', 2000);
+                            bossHP = Math.max(0, bossHP - 10);
+                            damageNumbers.push({
+                                value: '¡Amistad!',
+                                x: 400,
+                                y: 100,
+                                life: 60,
+                                vy: -2
+                            });
+                            setTimeout(() => startDodgePhase(), 2000);
+                        }, 2000);
+                        itemUsed = true;
+                    } else if (player.powers.hasPet && !itemUsed) {
+                        battleState = 'animating';
+                        showMessage('🐕 ¡Buddy te anima! +5 HP');
+                        playerBattleHP = Math.min(playerMaxBattleHP, playerBattleHP + 5);
+                        playerHPEl.textContent = playerBattleHP;
+                        setTimeout(() => startDodgePhase(), 1500);
+                        itemUsed = true;
+                    }
+                    
+                    if (!itemUsed) {
+                        showMessage('❌ ¡No tienes objetos!');
+                    }
+                    break;
+                    
+                case 'mercy':
+                    if (bossHP < 25) {
+                        battleState = 'animating';
+                        showMessage('✨ El Rey Loco se calma... La corrupción se desvanece...');
+                        setTimeout(() => endBattle(true), 2000);
+                    } else {
+                        battleState = 'animating';
+                        showMessage('💢 ¡El Rey Loco ríe malévolamente! "¡SOY EL REY!"');
+                        setTimeout(() => startDodgePhase(), 1500);
+                    }
+                    break;
+            }
+        }
+        
+        // Ataque especial cuando ofreces el PTO
+        function startSpecialPTOAttack() {
+            battleState = 'dodging';
+            bullets = [];
+            
+            showMessage('😤 "¡MI REINO NO NECESITA DESCANSO! ¡ATAQUE REAL!"', 3000);
+            
+            let dodgeTimer = 0;
+            const dodgeDuration = 400; // Más largo que un ataque normal
+            
+            const dodgeInterval = setInterval(() => {
+                dodgeTimer++;
+                
+              // Lluvia moderada de objetos de oficina
+if (dodgeTimer % 20 === 0) {  // Menos frecuente
+    bullets.push({
+        x: battleBox.x + Math.random() * battleBox.width,
+        y: battleBox.y - 10,
+        vx: (Math.random() - 0.5) * 1.2,  // Menos variación horizontal
+        vy: 3.2,                          // Más lento
+        size: 13,                         // Un poco más pequeño
+        color: '#FFFFFF',
+        shape: 'square'
+    });
+}
+
+// Relojes de oficina (más lentos y separados)
+if (dodgeTimer % 40 === 0) {  // Más espaciado en el tiempo
+    for (let i = 0; i < 2; i++) {  // Solo 2 relojes
+        const angle = (Math.PI * 2 / 2) * i + dodgeTimer * 0.01;
+        bullets.push({
+            x: battleBox.x + battleBox.width / 2 + Math.cos(angle) * 80,
+            y: battleBox.y + battleBox.height / 2 + Math.sin(angle) * 40,
+            vx: -Math.cos(angle) * 2.2,   // Más lentos
+            vy: -Math.sin(angle) * 2.2,
+            size: 10,
+            color: '#FFD700',
+            shape: 'circle'
+        });
+    }
+}
+
+// Ondas de calor (más lentas y menos densas)
+if (dodgeTimer % 60 === 0) {  // Menos frecuentes
+    for (let i = 0; i < battleBox.width; i += 60) {  // Más separadas
+        bullets.push({
+            x: battleBox.x + i,
+            y: battleBox.y + battleBox.height + 10,
+            vx: 0,
+            vy: -2.2,   // Más lentas
+            size: 16,   // Más pequeñas
+            color: '#FF6B35',
+            shape: 'flame'
+        });
+    }
+}
+                
+                if (dodgeTimer > dodgeDuration) {
+                    clearInterval(dodgeInterval);
+                    endDodgePhase();
+                }
+            }, 1000/60);
+        }
+        
+        // Fase especial de café - Kudos-chan se vuelve loco pero lento
+        function startCoffeePhase() {
+            battleState = 'dodging';
+            bullets = [];
+            
+            let dodgeTimer = 0;
+            const dodgeDuration = 250; // Más corto pero más caótico
+            
+            const dodgeInterval = setInterval(() => {
+                dodgeTimer++;
+                
+                // Granos de café rebotando
+                if (dodgeTimer % 20 === 0) {
+                    const startX = Math.random() < 0.5 ? battleBox.x - 10 : battleBox.x + battleBox.width + 10;
+                    bullets.push({
+                        x: startX,
+                        y: battleBox.y + Math.random() * battleBox.height,
+                        vx: startX < battleBox.x ? 2 : -2,
+                        vy: (Math.random() - 0.5) * 4,
+                        size: 8,
+                        color: '#6F4E37',
+                        shape: 'circle'
+                    });
+                }
+                
+                // Explosiones de energía cafeína
+                if (dodgeTimer % 60 === 0) {
+                    const centerX = battleBox.x + battleBox.width / 2;
+                    const centerY = battleBox.y + battleBox.height / 2;
+                    for (let i = 0; i < 8; i++) {
+                        const angle = (Math.PI * 2 / 8) * i;
+                        bullets.push({
+                            x: centerX,
+                            y: centerY,
+                            vx: Math.cos(angle) * 1.5, // Más lento por sobredosis
+                            vy: Math.sin(angle) * 1.5,
+                            size: 10,
+                            color: '#8B4513',
+                            shape: 'star'
+                        });
+                    }
+                }
+                
+                if (dodgeTimer > dodgeDuration) {
+                    clearInterval(dodgeInterval);
+                    endDodgePhase();
+                }
+            }, 1000/60);
+        }
+        
+        // Fase de esquivar
+        function startDodgePhase() {
+            battleState = 'dodging';
+            turnCount++;
+            bullets = [];
+            
+            const bossMessages = [
+                "Rey Loco: ¡Yo soy el REY DE LOS KUDOS! ¡Inclínate ante mí!",
+                "Rey Loco: ¡Los kudos son poder! ¡Y yo tengo TODOS!",
+                "Rey Loco: ¡Este portal es MÍO! ¡Glitchy me lo prometió!",
+                "Rey Loco: ¡Ja! ¿Vacaciones? ¡Un rey no descansa!",
+                "Rey Loco: ¡Mi corona de lava es más brillante que tu futuro!",
+                "Rey Loco: ¡No puedes vencerme! ¡Tengo kudos infinitos!",
+                "Rey Loco: *empieza a glitchear* ¡N-no! ¡Mi p-poder!"
+            ];
+            
+            if (turnCount <= bossMessages.length) {
+                showMessage(bossMessages[turnCount - 1], 2000);
+            }
+            
+            let dodgeTimer = 0;
+            const dodgeDuration = 250 + turnCount * 20; // Reducido de 300
+            
+            const dodgeInterval = setInterval(() => {
+                dodgeTimer++;
+                
+                // Patrón 1: Lluvia de kudos (ultra intensa)
+if (dodgeTimer % 25 === 0) {            // Ahora cada 25 frames
+  for (let i = 0; i < 3; i++) {         // Tres proyectiles a la vez
+    bullets.push({
+      x: battleBox.x + Math.random() * battleBox.width,
+      y: battleBox.y - 10,
+      vx: (Math.random() - 0.5) * 2,    // Variación horizontal más amplia
+      vy: 2.5 + turnCount * 0.85,       // Empieza más rápido y escala fuerte
+      size: 16,                         // Más grandes
+      color: '#FFD700',
+      shape: 'star'
+    });
+  }
+}
+
+// Bonus: cada 100 frames, un mini-burst adicional
+if (dodgeTimer % 100 === 0) {
+  for (let i = 0; i < 5; i++) {
+    bullets.push({
+      x: battleBox.x + Math.random() * battleBox.width,
+      y: battleBox.y - 10,
+      vx: (Math.random() - 0.5) * 3,
+      vy: 3 + turnCount * 1.0,
+      size: 18,
+      color: '#FFEA00',
+      shape: 'star'
+    });
+  }
+}
+                
+                // Patrón 2: Burbujas laterales (moderado)
+if (dodgeTimer % 40 === 0 && turnCount > 5) {    // Cada 40 frames desde el turno 6
+  const side = Math.random() < 0.5 ? -1 : 1;
+  bullets.push({
+    x: side < 0 ? battleBox.x - 10 : battleBox.x + battleBox.width + 10,
+    y: battleBox.y + Math.random() * battleBox.height,
+    vx: side < 0 ? 3 : -3,                        // Un poco más rápido
+    vy: (Math.random() - 0.5) * 1,                // Ligera desviación vertical
+    size: 11,                                     // Tamaño intermedio
+    color: '#FF6B35',
+    shape: 'circle'
+  });
+}
+
+// Patrón 3: Corona real (equilibrada)
+if (dodgeTimer % 60 === 0 && turnCount > 5) {    // Cada 60 frames desde el turno 6
+  for (let i = 0; i < 6; i++) {                   // 6 puntas en lugar de 8
+    const angle = (Math.PI * 2 / 6) * i;
+    bullets.push({
+      x: battleBox.x + battleBox.width / 2,
+      y: battleBox.y + battleBox.height / 2,
+      vx: Math.cos(angle) * 2.5,                  // Velocidad moderada
+      vy: Math.sin(angle) * 2.5,
+      size: 9,                                     // Un poco más pequeño
+      color: '#FFD700',
+      shape: 'crown'
+    });
+  }
+}
+                
+                if (dodgeTimer > dodgeDuration) {
+                    clearInterval(dodgeInterval);
+                    endDodgePhase();
+                }
+            }, 1000/60);
+        }
+        
+        // Terminar fase de esquivar
+        function endDodgePhase() {
+            battleState = 'menu';
+            bullets = [];
+            selectedOption = 0;
+            
+            if (playerBattleHP <= 0) {
+                showMessage('💔 Walt ha caído en batalla... ¡Pero regresa al mundo principal!', 3000);
+                playerBattleHP = playerMaxBattleHP;
+                bossHP = bossMaxHP;
+                setTimeout(() => {
+                    gamePhase = 'platformer';
+                    resetPlayerPosition(); // Usar la función de reseteo
+                    controlsText.textContent = 'A/D o ← → mover | W/Espacio saltar | X atacar';
+                    showMessage('¡Walt regresa al Reino de los Kudos con determinación renovada!');
+                }, 3000);
+            }
+        }
+        
+        // Terminar batalla
+        function endBattle(mercy) {
+            gamePhase = 'ending';
+            if (mercy) {
+                showMessage('🌟 La corrupción se desvanece... El Kudos vuelve a ser normal.', 5000);
+                setTimeout(() => {
+                    showMessage('😌 "Gracias... Glitchy me controló... Ahora soy libre..."', 5000);
+                }, 5000);
+            } else {
+                showMessage('🎉 ¡VICTORIA! Has derrotado al Kudos Loco y liberado el portal.', 5000);
+            }
+            
+            setTimeout(() => {
+                const finalScore = score + (mercy ? 500 : 300) + (player.powers.hasPet ? 200 : 0);
+                showMessage(`🏆 Puntuación final: ${finalScore} Kudos | ¡Has salvado el sistema WALT!`, 10000);
+                scoreEl.textContent = finalScore;
+            }, 10000);
+
+// Dentro de endBattle(mercy), justo después del último setTimeout que muestra la puntuación:
+setTimeout(() => {
+  // Crear el botón
+  const nextBtn = document.createElement('button');
+  nextBtn.textContent = 'Siguiente';
+  Object.assign(nextBtn.style, {
+    position: 'fixed',
+    top: '60%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    padding: '12px 24px',
+    fontSize: '20px',
+    background: '#FFD700',
+    color: '#000',
+    border: '2px solid #fff',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    zIndex: '1001'
+  });
+  // Al hacer clic, redirige al HTML de Portal 2
+  nextBtn.addEventListener('click', () => {
+    window.location.href = 'portal2.html';
+  });
+  document.body.appendChild(nextBtn);
+}, 12000); // ajusta este delay para que coincida justo después de tu mensaje de puntuación
+        }
+        
+        // Actualizar batalla
+        function updateBattle() {
+            if (battleState === 'dodging') {
+                const speed = 4;
+                if (keys['ArrowLeft']) soul.x -= speed;
+                if (keys['ArrowRight']) soul.x += speed;
+                if (keys['ArrowUp']) soul.y -= speed;
+                if (keys['ArrowDown']) soul.y += speed;
+                
+                soul.x = Math.max(battleBox.x + soul.size/2, 
+                         Math.min(soul.x, battleBox.x + battleBox.width - soul.size/2));
+                soul.y = Math.max(battleBox.y + soul.size/2, 
+                         Math.min(soul.y, battleBox.y + battleBox.height - soul.size/2));
+                
+                bullets = bullets.filter(bullet => {
+                    bullet.x += bullet.vx;
+                    bullet.y += bullet.vy;
+                    
+                    const dx = bullet.x - soul.x;
+                    const dy = bullet.y - soul.y;
+                    if (Math.sqrt(dx*dx + dy*dy) < (bullet.size + soul.size) / 2) {
+                        playerBattleHP = Math.max(0, playerBattleHP - 1);
+                        playerHPEl.textContent = playerBattleHP;
+                        
+                        ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        
+                        return false;
+                    }
+                    
+                    return bullet.x > -50 && bullet.x < 850 && 
+                           bullet.y > -50 && bullet.y < 650;
+                });
+            }
+            
+            damageNumbers = damageNumbers.filter(num => {
+                num.y += num.vy;
+                num.life--;
+                return num.life > 0;
+            });
+        }
+        
+        // Dibujar formas especiales para balas
+        function drawBulletShape(x, y, size, color, shape) {
+            ctx.save();
+            ctx.fillStyle = color;
+            
+            switch(shape) {
+                case 'star':
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    for (let i = 0; i < 5; i++) {
+                        const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+                        const x1 = Math.cos(angle) * size;
+                        const y1 = Math.sin(angle) * size;
+                        const angle2 = ((i + 0.5) * Math.PI * 2) / 5 - Math.PI / 2;
+                        const x2 = Math.cos(angle2) * size * 0.5;
+                        const y2 = Math.sin(angle2) * size * 0.5;
+                        
+                        if (i === 0) ctx.moveTo(x1, y1);
+                        else ctx.lineTo(x1, y1);
+                        ctx.lineTo(x2, y2);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    break;
+                    
+                case 'heart':
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    ctx.moveTo(0, size * 0.3);
+                    ctx.bezierCurveTo(0, -size * 0.3, -size * 0.5, -size * 0.3, -size * 0.5, 0);
+                    ctx.bezierCurveTo(-size * 0.5, size * 0.3, 0, size * 0.7, 0, size * 0.7);
+                    ctx.bezierCurveTo(0, size * 0.7, size * 0.5, size * 0.3, size * 0.5, 0);
+                    ctx.bezierCurveTo(size * 0.5, -size * 0.3, 0, -size * 0.3, 0, size * 0.3);
+                    ctx.fill();
+                    break;
+                    
+                case 'crown':
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    // Base de la corona
+                    ctx.moveTo(-size, size/2);
+                    ctx.lineTo(-size, 0);
+                    ctx.lineTo(-size/2, -size/2);
+                    ctx.lineTo(0, -size);
+                    ctx.lineTo(size/2, -size/2);
+                    ctx.lineTo(size, 0);
+                    ctx.lineTo(size, size/2);
+                    ctx.closePath();
+                    ctx.fill();
+                    break;
+                    
+                case 'flame':
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -size);
+                    ctx.bezierCurveTo(-size/2, -size/2, -size/2, size/2, 0, size);
+                    ctx.bezierCurveTo(size/2, size/2, size/2, -size/2, 0, -size);
+                    ctx.fill();
+                    break;
+                    
+                case 'square':
+                    ctx.fillRect(x - size/2, y - size/2, size, size);
+                    break;
+                    
+                default:
+                    ctx.beginPath();
+                    ctx.arc(x, y, size, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+            }
+            
+            ctx.restore();
+        }
+        
+        // Renderizar batalla
+        function renderBattle() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const battleBg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            battleBg.addColorStop(0, '#2c1810');
+            battleBg.addColorStop(0.5, '#8B4513');
+            battleBg.addColorStop(1, '#ff6b35');
+            ctx.fillStyle = battleBg;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Dibujar Kudos-chan con el nuevo sprite mejorado
+            const bossX = 400;
+            const bossY = 80;
+            
+            // Aura kawaii
+            ctx.save();
+            const auraGradient = ctx.createRadialGradient(bossX, bossY + 50, 0, bossX, bossY + 50, 120);
+            auraGradient.addColorStop(0, 'rgba(255, 215, 0, 0.4)');
+            auraGradient.addColorStop(0.5, 'rgba(255, 107, 53, 0.3)');
+            auraGradient.addColorStop(1, 'transparent');
+            ctx.fillStyle = auraGradient;
+            ctx.fillRect(bossX - 120, bossY - 70, 240, 240);
+            ctx.restore();
+            
+            // Corona real mejorada para Kudos-chan
+            ctx.save();
+            
+            // Base de oro sólida
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(bossX - 40, bossY - 15, 80, 12);
+            
+            // Puntas de la corona con diferentes alturas
+            const crownPoints = [
+                { x: bossX - 35, height: 20 },
+                { x: bossX - 20, height: 30 },
+                { x: bossX - 5, height: 35 },  // Punta central más alta
+                { x: bossX + 10, height: 30 },
+                { x: bossX + 25, height: 20 }
+            ];
+            
+            crownPoints.forEach(point => {
+                // Sombra de la punta
+                ctx.fillStyle = '#CC9900';
+                ctx.fillRect(point.x + 2, bossY - 15 - point.height + 2, 12, point.height);
+                
+                // Punta principal
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(point.x, bossY - 15 - point.height, 12, point.height);
+                
+                // Highlight
+                ctx.fillStyle = '#FFFF99';
+                ctx.fillRect(point.x, bossY - 15 - point.height, 4, point.height);
+            });
+            
+            // Gemas grandes en la corona
+            const gems = [
+                { x: bossX - 25, y: bossY - 25, color: '#FF1493', size: 8 }, // Rosa
+                { x: bossX, y: bossY - 35, color: '#00CED1', size: 12 },    // Azul central
+                { x: bossX + 15, y: bossY - 25, color: '#32CD32', size: 8 }  // Verde
+            ];
+            
+            gems.forEach(gem => {
+                // Sombra de gema
+                ctx.fillStyle = '#000000';
+                ctx.globalAlpha = 0.3;
+                ctx.fillRect(gem.x + 2, gem.y + 2, gem.size, gem.size);
+                ctx.globalAlpha = 1;
+                
+                // Gema principal
+                ctx.fillStyle = gem.color;
+                ctx.fillRect(gem.x, gem.y, gem.size, gem.size);
+                
+                // Brillo de gema
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(gem.x + 1, gem.y + 1, gem.size / 3, gem.size / 3);
+            });
+            
+            // Detalles dorados adicionales
+            ctx.fillStyle = '#FFFF99';
+            for (let i = 0; i < 5; i++) {
+                const detailX = bossX - 35 + i * 17;
+                ctx.fillRect(detailX + 2, bossY - 8, 8, 4);
+            }
+            
+            ctx.restore();
+            
+            // Dibujar el sprite de Kudos-chan
+            const kudosScale = 3;
+            const kudosX = bossX - (kudosChanSprite.width * kudosScale) / 2;
+            const kudosY = bossY;
+            
+            // Efecto de parpadeo de llama
+            ctx.save();
+            const flameFlicker = 0.9 + Math.sin(frame * 0.15) * 0.1;
+            ctx.globalAlpha = flameFlicker;
+            
+            drawSprite(
+                kudosChanSprite,
+                kudosChanSprite.pixelData,
+                kudosX,
+                kudosY,
+                kudosScale,
+                false
+            );
+            ctx.restore();
+            
+            // Efectos de llama alrededor
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 / 8) * i + frame * 0.02;
+                const distance = 80 + Math.sin(frame * 0.05 + i) * 10;
+                const flameX = bossX + Math.cos(angle) * distance;
+                const flameY = bossY + 65 + Math.sin(angle) * distance * 0.5;
+                
+                ctx.save();
+                ctx.globalAlpha = 0.8;
+                const flameGradient = ctx.createRadialGradient(flameX, flameY, 0, flameX, flameY, 15);
+                flameGradient.addColorStop(0, '#FFFF00');
+                flameGradient.addColorStop(0.5, '#FF6B35');
+                flameGradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = flameGradient;
+                ctx.beginPath();
+                ctx.arc(flameX, flameY, 15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            // Partículas kawaii flotando
+            for (let i = 0; i < 10; i++) {
+                const sparkleX = bossX + Math.sin(frame * 0.03 + i) * 100;
+                const sparkleY = bossY + Math.cos(frame * 0.04 + i) * 50;
+                
+                ctx.save();
+                ctx.globalAlpha = 0.7;
+                ctx.fillStyle = ['#FFD700', '#FF69B4', '#00FFFF'][i % 3];
+                ctx.font = '16px Arial';
+                ctx.fillText(['✨', '⭐', '💫'][i % 3], sparkleX, sparkleY);
+                ctx.restore();
+            }
+            
+            // Efecto de daño del jefe
+            if (bossHP < bossMaxHP) {
+                const damageRatio = 1 - (bossHP / bossMaxHP);
+                if (Math.random() < damageRatio * 0.3) {
+                    ctx.save();
+                    ctx.strokeStyle = '#8B0000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(bossX + Math.random() * 60 - 30, bossY + 40 + Math.random() * 60);
+                    ctx.lineTo(bossX + Math.random() * 60 - 30, bossY + 50 + Math.random() * 60);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+            
+            // HP del jefe con estilo kawaii
+            const hpBarWidth = 300;
+            const hpBarHeight = 25;
+            const hpBarX = (canvas.width - hpBarWidth) / 2;
+            const hpBarY = 20;
+            
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(hpBarX - 2, hpBarY - 2, hpBarWidth + 4, hpBarHeight + 4);
+            
+            ctx.fillStyle = '#2c1810';
+            ctx.fillRect(hpBarX, hpBarY, hpBarWidth, hpBarHeight);
+            
+            const hpGradient = ctx.createLinearGradient(hpBarX, hpBarY, hpBarX + hpBarWidth, hpBarY);
+            if (bossHP > 60) {
+                hpGradient.addColorStop(0, '#FFD700');
+                hpGradient.addColorStop(1, '#FFA500');
+            } else if (bossHP > 30) {
+                hpGradient.addColorStop(0, '#FFA500');
+                hpGradient.addColorStop(1, '#FF6B35');
+            } else {
+                hpGradient.addColorStop(0, '#FF6B35');
+                hpGradient.addColorStop(1, '#FF0000');
+            }
+            
+            ctx.fillStyle = hpGradient;
+            ctx.fillRect(hpBarX, hpBarY, (bossHP / bossMaxHP) * hpBarWidth, hpBarHeight);
+            
+            ctx.fillStyle = '#FFD700';
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 2;
+            ctx.font = 'bold 20px Courier New';
+            const nameText = '👑 EL REY LOCO 🔥';
+            const nameWidth = ctx.measureText(nameText).width;
+            ctx.strokeText(nameText, (canvas.width - nameWidth) / 2, hpBarY - 10);
+            ctx.fillText(nameText, (canvas.width - nameWidth) / 2, hpBarY - 10);
+            
+            // Renderizar números de daño
+            damageNumbers.forEach(num => {
+                ctx.save();
+                ctx.globalAlpha = num.life / 60;
+                ctx.fillStyle = '#FFD700';
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 3;
+                ctx.font = 'bold 30px Courier New';
+                ctx.strokeText(num.value, num.x - 15, num.y);
+                ctx.fillText(num.value, num.x - 15, num.y);
+                ctx.restore();
+            });
+            
+            // Caja de batalla
+            if (battleState === 'dodging') {
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(battleBox.x, battleBox.y, battleBox.width, battleBox.height);
+                
+                // Dibujar balas con formas especiales
+                bullets.forEach(bullet => {
+                    ctx.save();
+                    ctx.shadowColor = bullet.color;
+                    ctx.shadowBlur = 10;
+                    drawBulletShape(bullet.x, bullet.y, bullet.size, bullet.color, bullet.shape);
+                    ctx.restore();
+                });
+                
+                // Dibujar alma (corazón rojo)
+                ctx.save();
+                ctx.fillStyle = '#ff0000';
+                ctx.shadowColor = '#ff0000';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(soul.x, soul.y + soul.size * 0.3);
+                ctx.bezierCurveTo(
+                    soul.x, soul.y - soul.size * 0.3,
+                    soul.x - soul.size * 0.5, soul.y - soul.size * 0.3,
+                    soul.x - soul.size * 0.5, soul.y
+                );
+                ctx.bezierCurveTo(
+                    soul.x - soul.size * 0.5, soul.y + soul.size * 0.3,
+                    soul.x, soul.y + soul.size * 0.7,
+                    soul.x, soul.y + soul.size * 0.7
+                );
+                ctx.bezierCurveTo(
+                    soul.x, soul.y + soul.size * 0.7,
+                    soul.x + soul.size * 0.5, soul.y + soul.size * 0.3,
+                    soul.x + soul.size * 0.5, soul.y
+                );
+                ctx.bezierCurveTo(
+                    soul.x + soul.size * 0.5, soul.y - soul.size * 0.3,
+                    soul.x, soul.y - soul.size * 0.3,
+                    soul.x, soul.y + soul.size * 0.3
+                );
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            // Menú de batalla
+            if (battleState === 'menu') {
+                const menuY = 450;
+                const options = [
+                    { text: '⚔️ LUCHAR', x: 100 },
+                    { text: '💬 ACTUAR', x: 250 },
+                    { text: '🎒 OBJETO', x: 400 },
+                    { text: '❤️ PIEDAD', x: 550 }
+                ];
+                
+                ctx.fillStyle = '#2c1810';
+                ctx.fillRect(50, menuY - 10, 700, 100);
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(50, menuY - 10, 700, 100);
+                
+                options.forEach((option, index) => {
+                    ctx.fillStyle = index === selectedOption ? '#FFD700' : '#fff';
+                    ctx.font = index === selectedOption ? 'bold 20px Courier New' : '18px Courier New';
+                    ctx.fillText(option.text, option.x, menuY + 40);
+                    
+                    if (index === selectedOption) {
+                        ctx.fillStyle = '#FFD700';
+                        ctx.fillText('>', option.x - 20, menuY + 40);
+                        
+                        for (let i = 0; i < 3; i++) {
+                            const sparkX = option.x + Math.sin(frame * 0.1 + i) * 15;
+                            const sparkY = menuY + 30 + Math.cos(frame * 0.1 + i) * 5;
+                            ctx.font = '12px Arial';
+                            ctx.fillText('✨', sparkX, sparkY);
+                        }
+                    }
+                });
+                
+                ctx.fillStyle = '#FFB6C1';
+                ctx.font = '14px Courier New';
+                ctx.fillText('← → Mover | Enter/Z Seleccionar', 280, menuY + 70);
+            }
+            
+            // Walt en la esquina durante la batalla
+            drawSprite(
+                waltSprite,
+                waltSprite.pixels,
+                50,
+                350,
+                2,
+                false
+            );
+            
+            // Mascota si la tiene
+            if (pet && player.powers.hasPet) {
+                drawSprite(
+                    petSprite,
+                    petSprite.pixelData,
+                    100,
+                    380,
+                    2
+                );
+                
+                ctx.fillStyle = '#FF69B4';
+                ctx.font = '16px Arial';
+                ctx.fillText('❤️', 120, 370);
+            }
+            
+            // HP del jugador con estilo kawaii
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 20px Courier New';
+            ctx.fillText(`WALT`, 20, 550);
+            ctx.fillText(`HP: ${playerBattleHP}/${playerMaxBattleHP}`, 20, 580);
+            
+            const playerHpBarWidth = 150;
+            ctx.fillStyle = '#8B0000';
+            ctx.fillRect(120, 565, playerHpBarWidth, 20);
+            
+            const playerHpGradient = ctx.createLinearGradient(120, 565, 120 + playerHpBarWidth, 565);
+            playerHpGradient.addColorStop(0, '#ff0000');
+            playerHpGradient.addColorStop(1, '#ff6b35');
+            ctx.fillStyle = playerHpGradient;
+            ctx.fillRect(120, 565, (playerBattleHP / playerMaxBattleHP) * playerHpBarWidth, 20);
+            
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(120, 565, playerHpBarWidth, 20);
+        }
+        
+        // Game loop
+        function gameLoop() {
+            frame++;
+            
+            if (gamePhase === 'platformer') {
+                update();
+                render();
+            } else if (gamePhase === 'transition') {
+                render();
+                // Dibujar efecto de transición
+                ctx.fillStyle = `rgba(0, 0, 0, ${Math.sin(frame * 0.05) * 0.5 + 0.5})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else if (gamePhase === 'battle') {
+                updateBattle();
+                renderBattle();
+            } else if (gamePhase === 'ending') {
+                renderBattle();
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Inicializar
+        function init() {
+            initWaltSprite();
+            createLevel();
+            createLavaBubbles();
+            showMessage('¡Bienvenido al Reino de los Kudos! Recoge a Buddy para comenzar.', 3000);
+            gameLoop();
+        }
+        
+       // Comenzar juego
+// Activar música al hacer clic si está pausada
+window.addEventListener('click', function () {
+    const musica = document.getElementById('musicanivel1');
+    if (musica && musica.paused) {
+        musica.play().catch(() => {
+            console.log('El navegador bloqueó la reproducción automática.');
+        });
+    }
+});
+        init();
+    </script>
+</body>
+</html>

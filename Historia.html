@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Intro - Walt vs Glitchy</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #000;
+      font-family: monospace;
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+
+    #container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+
+    #gameScreen {
+      width: 640px;
+      height: 480px;
+      background-color: #000;
+      position: relative;
+      border: 4px solid #fff;
+    }
+
+    /* Estilos del botón para cambiar de pantalla */
+    #nextBtn {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background-color: #fff;
+      color: #000;
+      border: 2px solid #fff;
+      padding: 8px 12px;
+      font-family: monospace;
+      cursor: pointer;
+      display: none; /* oculto hasta el final */
+    }
+
+    #dialogBox {
+      position: absolute;
+      bottom: 80px;
+      left: 20px;
+      right: 20px;
+      height: 140px;
+      background-color: #000;
+      border: 6px solid #fff;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    #dialogText {
+      color: #fff;
+      font-size: 28px;
+      font-family: 'Courier New', monospace;
+      line-height: 1.4;
+      letter-spacing: 1px;
+    }
+
+    #dogGif {
+      position: absolute;
+      left: 50%;
+      top: 60px;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 96px;
+      image-rendering: pixelated;
+    }
+
+    @keyframes glitch {
+      0%, 100% { transform: translate(0); }
+      20% { transform: translate(-2px, 2px); }
+      40% { transform: translate(-2px, -2px); }
+      60% { transform: translate(2px, 2px); }
+      80% { transform: translate(2px, -2px); }
+    }
+
+    .glitchText {
+      animation: glitch 0.2s infinite;
+      color: #fff !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Música de fondo -->
+  <audio id="musicahistoria" src="musicahistoria.mp3" loop></audio>
+
+  <div id="container">
+    <div id="gameScreen">
+      <img id="Perrito1" src="perrito1.gif" alt="Perrito1"/>
+
+      <div id="dialogBox">
+        <div id="dialogText"></div>
+      </div>
+
+      <button id="nextBtn">Siguiente</button>
+    </div>
+  </div>
+
+  <script>
+    // Diálogos de la intro
+   const dialogues = [
+      "* ¡Woof! Hola, soy tu amigo Buddy.",
+      "* Te contaré una historia muy especial...",
+      "* Un día tranquilo en el mundo de Walt...",
+      "* ¡De repente! Un GLITCH hambriento apareció.",
+      "* Era muy *estornudón* y tenía mucha hambre.",
+      "* Empezó a COMERSE todo el portal de Walt.",
+      "* ¡ACHÚ! Cada estornudo ponía todo de cabeza.",
+      "* Los badges (Kudos, Mood Q y demás...) se convirtieron en portales mágicos.",
+      "* Ahora Walt debe perseguir a Glitchy entre mundos.",
+      "* Debe recolectar las piezas de su portal roto...",
+      "* Para detener el CAOS que ha creado.",
+      "* ¡La aventura apenas comienza!",
+      "* ¡Buena suerte, Walt!"
+    ];
+
+    let currentDialogue = 0;
+    let currentChar = 0;
+    let isTextAnimating = false;
+
+    // Configuración de audio
+    const bgMusic = document.getElementById('musicahistoria');
+    function playBackgroundMusic() {
+      bgMusic.volume = 0.2;
+      bgMusic.play().catch(() => {
+        document.body.addEventListener('click', () => bgMusic.play(), { once: true });
+      });
+    }
+
+    // Efecto de sonido al escribir
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    function playTextSound() {
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc.connect(gain);
+      gain.connect(audioContext.destination);
+      const freq = 300 + Math.random() * 100;
+      osc.frequency.setValueAtTime(freq, audioContext.currentTime);
+      osc.type = 'square';
+      gain.gain.setValueAtTime(0.04, audioContext.currentTime);
+      osc.start();
+      osc.stop(audioContext.currentTime + 0.04);
+    }
+
+    // Función de escritura
+    function typeText() {
+      const text = dialogues[currentDialogue];
+      const dialog = document.getElementById('dialogText');
+      if (currentChar < text.length) {
+        isTextAnimating = true;
+        dialog.innerHTML = text.substring(0, currentChar + 1)
+          .replace(/GLITCH/g, '<span class="glitchText">GLITCH</span>')
+          .replace(/CAOS/g, '<span class="glitchText">CAOS</span>')
+          .replace(/ACHÚ/g, '<span class="glitchText">ACHÚ</span>');
+        if (text[currentChar] !== ' ' && currentChar % 2 === 0) playTextSound();
+        currentChar++;
+        setTimeout(typeText, 50);
+      } else {
+        isTextAnimating = false;
+        if (currentDialogue === dialogues.length - 1) {
+          document.getElementById('nextBtn').style.display = 'block';
+        }
+      }
+    }
+
+    // Avanzar diálogo
+    function nextDialogue() {
+      if (isTextAnimating) {
+        currentChar = dialogues[currentDialogue].length;
+      } else if (currentDialogue < dialogues.length - 1) {
+        currentDialogue++;
+        currentChar = 0;
+        document.getElementById('dialogText').innerHTML = '';
+        typeText();
+      }
+    }
+
+    // Eventos de entrada
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        nextDialogue();
+      }
+    });
+    document.addEventListener('click', () => nextDialogue());
+
+    // Inicialización
+    window.onload = () => {
+      playBackgroundMusic();
+      setTimeout(typeText, 800);
+      document.getElementById('nextBtn').addEventListener('click', () => {
+        window.location.href = 'intro.html';
+      });
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WALT - Reino de las Nubes Emocionales</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            border: 4px solid #FF69B4;
+            box-shadow: 0 0 40px rgba(255, 182, 193, 0.8);
+            image-rendering: pixelated;
+        }
+        .game-hud {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(255, 182, 193, 0.3);
+            padding: 15px 30px;
+            border-radius: 20px;
+            border: 2px solid #FF69B4;
+            display: flex;
+            gap: 30px;
+            backdrop-filter: blur(10px);
+        }
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(255, 182, 193, 0.5);
+            padding: 15px 30px;
+            border-radius: 20px;
+            border: 2px solid #FF69B4;
+            font-size: 18px;
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            word-wrap: break-word;
+            white-space: normal;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+        .message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            background: rgba(255, 182, 193, 0.8);
+            padding: 20px 40px;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.5s;
+            z-index: 1000;
+        }
+        .message.show { opacity: 1; }
+        .emotion-bar {
+            width: 100px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            border: 2px solid #FF69B4;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .emotion-fill {
+            height: 100%;
+            background: linear-gradient(to right, #FF69B4, #FFB6C1);
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    
+    <div class="game-hud">
+        <div>❤️ HP: <span id="playerHP">100</span></div>
+        <div>🌸 Buddy Rosa</div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span>😊</span>
+            <div class="emotion-bar">
+                <div class="emotion-fill" id="emotionFill" style="width: 50%"></div>
+            </div>
+        </div>
+        <div>🏆 <span id="score">0</span></div>
+        <div>🎒 <span id="inventory">0</span></div>
+    </div>
+    
+    <div class="controls" id="controlsText">
+        <span class="buddy-icon">🌸</span>
+        <span id="buddyText">Buddy Rosa: ¿Listos para sufrir en rosa pastel?</span>
+    </div>
+    <div class="message" id="message"></div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        
+        // DOM elements
+        const messageEl = document.getElementById('message');
+        const playerHPEl = document.getElementById('playerHP');
+        const scoreEl = document.getElementById('score');
+        const emotionFill = document.getElementById('emotionFill');
+        const controlsText = document.getElementById('controlsText');
+        const buddyText = document.getElementById('buddyText');
+        const inventoryEl = document.getElementById('inventory');
+        
+        // Game state
+        let frame = 0, score = 0, gamePhase = 'platformer';
+        let emotionLevel = 50, canMove = true;
+        
+        // Walt sprite data
+        const waltSprite = {
+            width: 20,
+            height: 26,
+            pixels: []
+        };
+        
+        // Initialize Walt sprite
+        function initWaltSprite() {
+            const spriteData = [
+                '    RR        RR    ',
+                '    OO        OO    ',
+                '    DD        DD    ',
+                '   VVVVVVVVVVVVVV   ',
+                '  VGGGGGGGGGGGGGGV  ',
+                ' VGWWWWWWWWWWWWWWGV ',
+                'VGWLLLLLLLLLLLLLLWGV',
+                'VGWLBBBBBBBBBBBBBLWGV',
+                'VGWLBBLSBBLSBBBBLWGV',
+                'VGWLBLSBLBLSBLBBLWGV',
+                'VGWLBBBBBBBBBBBBBLWGV',
+                'VGWLLLLLLLLLLLLLLWGV',
+                'VGWLLLLLLLLLLLLLLWGV',
+                'VGWLLL------LLLLLWGV',
+                'VGWLLLLLLLLLLLLLLWGV',
+                ' VGWWWWWWWWWWWWWWGV ',
+                '  VGGGGGGGGGGGGGGV  ',
+                '   VVVVVVVVVVVVV   ',
+                '     VVVVVVVV     ',
+                '    VGGGGGGGGV    ',
+                'OOOVWWWWWWWWWVOOO ',
+                'ODDVWLLLLLLLLWVDDO',
+                'ODDVWLRRLBBLOOWVDDO',
+                'OOOVWLLLLLLLLWVOOO',
+                '    VGGGGGGGGV    ',
+                '     VVVVVVVV     '
+            ];
+            
+            const colorMap = {
+                ' ': null,
+                'W': '#ffffff',
+                'L': '#e8e8e8',
+                'G': '#c0c0c0',
+                'D': '#808080',
+                'V': '#404040',
+                'B': '#000000',
+                'S': '#44aaff',
+                'O': '#ff8800',
+                'o': '#cc6600',
+                'R': '#ff4444',
+                '-': '#000000'
+            };
+            
+            waltSprite.pixels = spriteData.map(row => {
+                return row.split('').map(char => colorMap[char] || null);
+            });
+        }
+        
+        // Pet sprite ROSA
+        const petSprite = {
+            width: 12,
+            height: 12,
+            pixels: []
+        };
+        
+        // Initialize pet sprite
+        function initPetSprite() {
+            const spriteData = [
+                '    PP  PP  ',
+                '   PLLPPPLLP ',
+                '  PLLLLLLLP ',
+                ' PLLPLLPLLP ',
+                ' PLLLLLLLLLP',
+                'PLLLLLLLLLPP',
+                'PLLLLLLLLPPP',
+                'PLLLLLLLLLP ',
+                ' PPPPPPPPPP ',
+                ' P  P  P  P ',
+                ' P  P  P  P ',
+                '            '
+            ];
+            
+            const colorMap = {
+                ' ': null,
+                'P': '#FF69B4',
+                'L': '#FFB6C1'
+            };
+            
+            petSprite.pixels = spriteData.map(row => {
+                return row.split('').map(char => colorMap[char] || null);
+            });
+        }
+        
+        // Battle state
+        let battleState = 'menu', turnCount = 0, selectedOption = 0;
+        let playerBattleHP = 20, bossHP = 100;
+        let soul = { x: 400, y: 400, size: 16 };
+        let bullets = [], damageNumbers = [];
+        let battleBox = { x: 200, y: 250, width: 400, height: 150 };
+        let bossCalming = false;
+        
+        // Player
+        const player = {
+            x: 100, y: 300, width: 40, height: 52,
+            vx: 0, vy: 0, speed: 6, jumpPower: -15,
+            onGround: false, hp: 100, maxHp: 100,
+            facing: 1, attackCooldown: 0, invulnerable: 0,
+            powers: { rainbow: true, zen: false, cotton: false },
+            inventory: []
+        };
+        
+        // Pet
+        const pet = { x: 100, y: 300, vx: 0, vy: 0 };
+        
+        // Camera
+        const camera = { x: 0, y: 0 };
+        
+        // Arrays
+        let platforms = [], enemies = [], collectibles = [];
+        let rainbows = [], particles = [], stars = [];
+        
+        // Create stars
+        for (let i = 0; i < 100; i++) {
+            stars.push({
+                x: Math.random() * 16000,
+                y: Math.random() * 600,
+                size: Math.random() * 3 + 1,
+                twinkle: Math.random() * Math.PI * 2
+            });
+        }
+        
+        // Draw sprite function
+        function drawSprite(sprite, x, y, scale = 2, flip = false) {
+            ctx.save();
+            
+            if (flip) {
+                ctx.translate(x + sprite.width * scale, y);
+                ctx.scale(-1, 1);
+                x = 0;
+            }
+            
+            for (let py = 0; py < sprite.pixels.length; py++) {
+                for (let px = 0; px < sprite.pixels[py].length; px++) {
+                    const color = sprite.pixels[py][px];
+                    if (color) {
+                        ctx.fillStyle = color;
+                        ctx.fillRect(
+                            x + px * scale,
+                            y + py * scale,
+                            scale,
+                            scale
+                        );
+                    }
+                }
+            }
+            
+            ctx.restore();
+        }
+        
+        // Crying Cloud Boss sprite
+        const cryingCloudSprite = {
+            width: 32,
+            height: 40,
+            pixels: []
+        };
+        
+        // Initialize Crying Cloud sprite
+        function initCryingCloudSprite() {
+            const spriteData = [
+                '        CCCCCCCC        ',
+                '      CCWWWWWWWWCC      ',
+                '    CCWWWWWWWWWWWWCC    ',
+                '   CWWWWWWWWWWWWWWWWC   ',
+                '  CWWWWWWWWWWWWWWWWWWC  ',
+                ' CWWWWWWWWWWWWWWWWWWWWC ',
+                'CWWWWBBBBWWWWBBBBWWWWWC',
+                'CWWWBBTTBBWWBBTTBBWWWWC',
+                'CWWWBTTTTBWWBTTTTBWWWWC',
+                'CWWWBBTTBBWWBBTTBBWWWWC',
+                'CWWWWBBBBWWWWBBBBWWWWWC',
+                'CWWWWWWWWWWWWWWWWWWWWWC',
+                'CWWWWWWWWWWWWWWWWWWWWWC',
+                ' CWWWWRRRRRRRRRRRWWWWC ',
+                ' CWWWRRRRRRRRRRRRRRWWC ',
+                '  CWWRRRRRRRRRRRRRWWC  ',
+                '  CWWWRRRRRRRRRRRWWWC  ',
+                '   CWWWWWWWWWWWWWWWC   ',
+                '    CCWWWWWWWWWWCC     ',
+                '     TTCCCCCCCCTT      ',
+                '     TT      TT        ',
+                '    TT        TT       ',
+                '    T          T       '
+            ];
+            
+            const colorMap = {
+                ' ': null,
+                'C': '#9370DB',
+                'W': '#E6E6FA',
+                'B': '#000000',
+                'R': '#FF69B4',
+                'T': '#87CEEB'
+            };
+            
+            cryingCloudSprite.pixels = spriteData.map(row => {
+                return row.split('').map(char => colorMap[char] || null);
+            });
+        }
+        
+        // Initialize sprites
+        initWaltSprite();
+        initPetSprite();
+        initCryingCloudSprite();
+        
+        // Create level
+        function createLevel() {
+            // Initial platform
+            platforms.push({ x: 0, y: 450, width: 300, height: 100, type: 'cloud' });
+            
+            // Generate platforms - MÁS SEPARADAS
+            for (let i = 0; i < 80; i++) {
+                const x = 350 + i * 250 + Math.random() * 100; // Aumentado de 180 a 250
+                const y = 250 + Math.sin(i * 0.3) * 150;
+                const width = 120 + Math.random() * 100;
+                platforms.push({ x, y, width, height: 40, type: Math.random() > 0.7 ? 'bouncy' : 'cloud' });
+                
+                // Add enemies
+                if (i > 3 && i % 4 === 0 && Math.random() > 0.3) {
+                    enemies.push({
+                        x: x + width/2 - 20, y: y - 60,
+                        width: 48, height: 40, hp: 3,
+                        vx: (Math.random() > 0.5 ? 1 : -1) * 1.5,
+                        emotion: ['😡', '😢', '😰', '😵'][Math.floor(Math.random() * 4)],
+                        platformX: x, platformWidth: width
+                    });
+                }
+                
+                // Add collectibles - EXPANDED ITEMS
+                if (i % 3 === 0) {
+                    const items = [
+                        { icon: '😊', power: 'emotion', color: '#FFD700', desc: 'Control Emocional' },
+                        { icon: '🧘', power: 'zen', color: '#9370DB', desc: 'Zen Moment' },
+                        { icon: '🍭', power: 'cotton', color: '#FFB6C1', desc: 'Algodón de azúcar' },
+                        { icon: '✨', power: 'points', color: '#FFFFFF', desc: '+150 puntos' },
+                        { icon: '🍕', power: 'pizza', color: '#FF6347', desc: 'Pizza de Buddy' },
+                        { icon: '☕', power: 'coffee', color: '#8B4513', desc: 'Café Mood Boost' },
+                        { icon: '🧁', power: 'cupcake', color: '#FFB6C1', desc: 'Cupcake curativo' },
+                        { icon: '🛡️', power: 'shield', color: '#4169E1', desc: 'Escudo emocional' },
+                        { icon: '💊', power: 'pill', color: '#FF1493', desc: 'Píldora de felicidad' },
+                        { icon: '🎵', power: 'music', color: '#9370DB', desc: 'Playlist relajante' },
+                        { icon: '📱', power: 'phone', color: '#87CEEB', desc: 'Check-in instantáneo' },
+                        { icon: '🌟', power: 'star', color: '#FFD700', desc: 'Estrella de poder' }
+                    ];
+                    const item = items[Math.floor(Math.random() * items.length)];
+                    collectibles.push({
+                        x: x + width/2 - 20, y: y - 80,
+                        width: 40, height: 40, ...item
+                    });
+                }
+            }
+            
+            // Final platform - ajustada la posición por las plataformas más separadas
+            platforms.push({ x: 20500, y: 350, width: 400, height: 250, type: 'cloud' });
+            
+            // Start Buddy tutorial
+            startBuddyTutorial();
+        }
+        
+        // Buddy tutorial
+        function startBuddyTutorial() {
+            canMove = false;
+            let step = 0;
+            const messages = [
+                "Buddy: *suspiro* Mírame. Parezco chicle masticado.",
+                "Buddy: La 'buñuela' de mi creadora cree que pintarme de rosa es una nueva skin.",
+                "Buddy: Este es el Reino de MoodQ. Todo aquí es MUY emocional.",
+                "Buddy: Fun fact: El badge Mood Keeper se desbloquea respondiendo tu Mood Q constantemente.",
+                "Buddy: El Zen Moment (Z) ralentiza todo.",
+                "Buddy: ¿Listos?.*"
+            ];
+            
+              function nextMessage() {
+        if (step < messages.length) {
+            showBuddyComment(messages[step], 7000);
+            step++;
+            setTimeout(nextMessage, 8000);
+        } else {
+            canMove = true;
+            showMessage("✨ ¡Tutorial completo! ¡Adelante!", 5000);
+            showBuddyComment(
+                "Buddy: \"No olvides tu Mood Q o terminarás como yo: rosa y amargado.\"",
+                8000
+            );
+        }
+    }
+
+            
+            nextMessage();
+        }
+        
+        // Show message
+        function showMessage(text, duration = 2000) {
+            messageEl.textContent = text;
+            messageEl.classList.add('show');
+            setTimeout(() => messageEl.classList.remove('show'), duration);
+        }
+        
+        function showBuddyComment(text, duration = 6000) {
+    buddyText.textContent = text;
+    setTimeout(() => {
+        const idleComments = [
+            "Buddy Rosa: *existe en rosa contra su voluntad*",
+ 
+        ];
+        buddyText.textContent = idleComments[
+            Math.floor(Math.random() * idleComments.length)
+        ];
+    }, duration);
+}
+        
+        // Controls
+        const keys = {};
+        document.addEventListener('keydown', e => {
+            keys[e.key] = true;
+            
+            if (gamePhase === 'platformer') {
+                if ((e.key === 'x' || e.key === 'X') && player.attackCooldown <= 0) {
+                    player.attackCooldown = 20; // Faster cooldown
+                    // Light rays instead of rainbow
+                    for (let i = 0; i < 3; i++) {
+                        rainbows.push({
+                            x: player.x + (player.facing > 0 ? player.width : 0),
+                            y: player.y + player.height/2 - 10 + i * 10,
+                            vx: player.facing * 12, // Faster speed
+                            width: 40, height: 3, life: 50,
+                            color: ['#FFD700', '#FFFFFF', '#87CEEB'][i]
+                        });
+                    }
+                }
+                if ((e.key === 'z' || e.key === 'Z') && player.powers.zen) {
+                    showMessage('🧘 ¡Zen Moment! ¡Congela enemigos!', 2000);
+                    enemies.forEach(e => {
+                        e.zenSlowed = 120;
+                        e.frozen = 180; // Freeze for 3 seconds
+                        e.vx = 0; // Stop movement
+                    });
+                    emotionLevel = Math.max(0, emotionLevel - 20);
+                    updateEmotionBar();
+                }
+            } else if (gamePhase === 'battle' && battleState === 'menu') {
+                if (e.key === 'ArrowLeft') selectedOption = (selectedOption - 1 + 4) % 4;
+                if (e.key === 'ArrowRight') selectedOption = (selectedOption + 1) % 4;
+                if (e.key === 'Enter' || e.key === 'z' || e.key === 'Z') handleBattleOption();
+            }
+        });
+        
+        document.addEventListener('keyup', e => keys[e.key] = false);
+        
+        // Update emotion bar
+        function updateEmotionBar() {
+            emotionFill.style.width = `${emotionLevel}%`;
+        }
+        
+        // Update player
+        function updatePlayer() {
+            if (!canMove) return;
+            
+            // Movement
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (keys['ArrowRight'] || keys['d'] || keys['D']) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx *= 0.8;
+            }
+            
+            // Jump
+            if ((keys['ArrowUp'] || keys['w'] || keys['W'] || keys[' ']) && player.onGround) {
+                player.vy = player.jumpPower;
+                player.onGround = false;
+            }
+            
+            // Physics
+            player.vy += 0.6;
+            if (player.vy > 15) player.vy = 15;
+            player.x += player.vx;
+            player.y += player.vy;
+            
+            if (player.attackCooldown > 0) player.attackCooldown--;
+            if (player.invulnerable > 0) player.invulnerable--;
+            
+            // Platform collision
+            player.onGround = false;
+            for (const p of platforms) {
+                if (player.x < p.x + p.width && player.x + player.width > p.x &&
+                    player.y < p.y + p.height && player.y + player.height > p.y) {
+                    if (player.vy > 0 && player.y < p.y) {
+                        player.y = p.y - player.height;
+                        player.vy = 0;
+                        player.onGround = true;
+                        if (p.type === 'bouncy') {
+                            player.vy = player.jumpPower * 1.5;
+                            p.bounce = 10;
+                        }
+                    }
+                }
+            }
+            
+            // Collectibles
+            collectibles = collectibles.filter(item => {
+                if (player.x < item.x + item.width && player.x + player.width > item.x &&
+                    player.y < item.y + item.height && player.y + player.height > item.y) {
+                    switch(item.power) {
+                        case 'emotion':
+                            emotionLevel = Math.min(100, emotionLevel + 30);
+                            updateEmotionBar();
+                            showMessage(`😊 ${item.desc}! +30 emoción`);
+                            break;
+                        case 'zen':
+                            player.powers.zen = true;
+                            showMessage(`🧘 ${item.desc} desbloqueado! (Tecla Z)`);
+                            showBuddyComment("Buddy: Congela enemigos con Z. Como mi alma al ser rosa.", 4000);
+                            break;
+                        case 'cotton':
+                            player.powers.cotton = true;
+                            player.inventory.push(item);
+                            showMessage(`🍭 ${item.desc} guardado para el jefe!`);
+                            break;
+                        case 'points':
+                            score += 150;
+                            scoreEl.textContent = score;
+                            showMessage(`✨ ${item.desc}!`);
+                            break;
+                        case 'pizza':
+                            player.hp = Math.min(player.hp + 25, player.maxHp);
+                            playerHPEl.textContent = player.hp;
+                            if (Math.random() > 0.5) player.inventory.push(item);
+                            showMessage(`🍕 ${item.desc}! +25 HP`);
+                            showBuddyComment("Buddy: Esa era MI pizza. Pero bueno, te la mereces.", 3000);
+                            break;
+                        case 'coffee':
+                            player.speed = 8;
+                            setTimeout(() => player.speed = 6, 10000);
+                            showMessage(`☕ ${item.desc}! Velocidad aumentada`);
+                            break;
+                        case 'cupcake':
+                            player.inventory.push(item);
+                            showMessage(`🧁 ${item.desc} guardado! Úsalo en batalla`);
+                            break;
+                        case 'shield':
+                            player.inventory.push(item);
+                            showMessage(`🛡️ ${item.desc} guardado!`);
+                            break;
+                        case 'pill':
+                            emotionLevel = 100;
+                            updateEmotionBar();
+                            player.hp = player.maxHp;
+                            playerHPEl.textContent = player.hp;
+                            showMessage(`💊 ${item.desc}! Full HP y emoción`);
+                            showBuddyComment("Buddy: Las pastillas de la felicidad son temporales. Mi rosa es permanente.", 4000);
+                            break;
+                        case 'music':
+                            enemies.forEach(e => e.zenSlowed = 180);
+                            showMessage(`🎵 ${item.desc}! Enemigos calmados`);
+                            break;
+                        case 'phone':
+                            score += 300;
+                            scoreEl.textContent = score;
+                            emotionLevel = Math.min(100, emotionLevel + 50);
+                            updateEmotionBar();
+                            showMessage(`📱 ${item.desc}! +300 pts`);
+                            showBuddyComment("Buddy: Ah sí, el Mood Q. Mi némesis personal.", 3000);
+                            break;
+                        case 'star':
+                            player.invulnerable = 300;
+                            showMessage(`🌟 ${item.desc}! ¡Invencibilidad!`);
+                            break;
+                        case 'warning':
+                            showMessage(`⚠️ ${item.desc}`);
+                            showBuddyComment("Buddy: El jefe está cerca. Prepárate para llorar... o hacerla llorar.", 5000);
+                            break;
+                    }
+                    
+                    // Update inventory counter
+                    inventoryEl.textContent = player.inventory.length;
+                    
+                    return false;
+                }
+                return true;
+            });
+            
+            // Enemy collision
+            enemies = enemies.filter(enemy => {
+                if (player.invulnerable === 0 &&
+                    player.x < enemy.x + enemy.width && player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height && player.y + player.height > enemy.y) {
+                    player.hp = Math.max(0, player.hp - 10);
+                    player.invulnerable = 60;
+                    playerHPEl.textContent = player.hp;
+                    player.vx = (player.x < enemy.x ? -1 : 1) * 8;
+                    player.vy = -5;
+                    showMessage(enemy.emotion + ' ¡Te afectó emocionalmente!');
+                    if (enemy.emotion === '😢') {
+                        showBuddyComment("Buddy: La tristeza es contagiosa. Como mi color rosa.", 3000);
+                    } else if (enemy.emotion === '😡') {
+                        showBuddyComment("Buddy: Esa nube necesita anger management. Yo necesito color management.", 3000);
+                    }
+                }
+                return enemy.hp > 0;
+            });
+            
+            // Death/fall
+            if (player.y > 700 || player.hp <= 0) {
+                player.x = 100;
+                player.y = 300;
+                player.hp = player.maxHp;
+                playerHPEl.textContent = player.hp;
+                camera.x = 0;
+                showMessage('☁️ ¡Regresando al inicio!');
+            }
+            
+            // Camera
+            camera.x = player.x - canvas.width / 2;
+            
+            // Victory - ajustado por las plataformas más separadas
+            if (player.x > 20100 && gamePhase === 'platformer') {
+                gamePhase = 'transition';
+                showMessage('😢 ¡La Nube Llorona te espera!', 3000);
+                showBuddyComment("Buddy: El jefe final. Spoiler: llora más que yo cuando me pintaron de rosa.", 4000);
+                setTimeout(() => {
+                    gamePhase = 'battle';
+                    battleState = 'menu';
+                    showMessage('💧 ¡NUBE LLORONA aparece!', 2000);
+                   showBuddyComment("Buddy Rosa: ¿Pero quién la maquilló?", 4000);
+// Definimos la función que mostrará el comentario de Buddy
+function makeupComment() {
+  // Muestra el comentario durante 6 s
+  showBuddyComment("Buddy Rosa: ¿Pero quién la maquilló?", 6000);
+}
+
+// Primer despliegue inmediato
+makeupComment();
+
+// Repite cada 8 s
+const intervalId = setInterval(makeupComment, 8000);
+
+// Si quieres que se detenga tras 3 repeticiones:
+let repeats = 1;
+const maxRepeats = 3;
+const stopper = setInterval(() => {
+  repeats++;
+  if (repeats >= maxRepeats) {
+    clearInterval(intervalId);
+    clearInterval(stopper);
+  }
+}, 8000);
+                }, 3000);
+            }
+        }
+        
+        // Update enemies
+        function updateEnemies() {
+            enemies.forEach(enemy => {
+                const speed = enemy.zenSlowed > 0 ? 0.3 : 1;
+                if (enemy.zenSlowed > 0) enemy.zenSlowed--;
+                if (enemy.frozen > 0) {
+                    enemy.frozen--;
+                    enemy.vx = 0; // Keep frozen
+                } else if (enemy.frozen === 0 && enemy.vx === 0) {
+                    // Unfreeze - restore movement
+                    enemy.vx = (Math.random() > 0.5 ? 1 : -1) * 1.5;
+                }
+                
+                enemy.x += enemy.vx * speed;
+                if (enemy.x <= enemy.platformX || enemy.x >= enemy.platformX + enemy.platformWidth - enemy.width) {
+                    enemy.vx *= -1;
+                }
+                
+                // Rainbow collision
+                rainbows = rainbows.filter(r => {
+                    if (r.x < enemy.x + enemy.width && r.x + r.width > enemy.x &&
+                        r.y < enemy.y + enemy.height && r.y + r.height > enemy.y) {
+                        enemy.hp--;
+                        if (enemy.hp <= 0) {
+                            score += 75;
+                            scoreEl.textContent = score;
+                            showMessage('☁️ ¡Nube calmada!');
+                        }
+                        return false;
+                    }
+                    return true;
+                });
+            });
+        }
+        
+        // Update pet with more comments
+        function updatePet() {
+            pet.x += (player.x - 60 * player.facing - pet.x) * 0.1;
+            pet.y += (player.y + 10 - pet.y) * 0.1;
+            
+            if (frame % 120 === 0 && player.hp < player.maxHp) {
+                player.hp = Math.min(player.hp + 3, player.maxHp);
+                playerHPEl.textContent = player.hp;
+                
+                // Random Buddy comments
+                if (frame > 600 && Math.random() > 0.7) {
+                    const comments = [
+                        "Buddy: Las nubes aquí lloran porque vieron mi diseño.",
+                        "Buddy: ¿Por qué las plataformas flotan? Mismo motivo por el que soy rosa.",
+                        "Buddy: Si encuentras más algodón, es mío. Necesito azúcar para sobrevivir.",
+                        "Buddy: La nube llorona y yo fuimos a la misma terapia. No funcionó.",
+                    ];
+                    showBuddyComment(comments[Math.floor(Math.random() * comments.length)], 5000);
+                }
+            }
+        }
+        
+        // Update
+        function update() {
+            if (gamePhase === 'platformer') {
+                updatePlayer();
+                updatePet();
+                updateEnemies();
+                
+                rainbows = rainbows.filter(r => {
+                    r.x += r.vx;
+                    r.life--;
+                    return r.life > 0;
+                });
+                
+                particles = particles.filter(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.2;
+                    p.life--;
+                    return p.life > 0;
+                });
+            } else if (gamePhase === 'battle') {
+                updateBattle();
+            }
+        }
+        
+        // Render
+        function render() {
+            // Clear
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Background
+            const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bg.addColorStop(0, '#FFE4E1');
+            bg.addColorStop(0.5, '#FFB6C1');
+            bg.addColorStop(1, '#DDA0DD');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            if (gamePhase === 'platformer') {
+                // Stars with parallax
+                ctx.fillStyle = '#FFFFFF';
+                stars.forEach(s => {
+                    const x = (s.x - camera.x * 0.5) % 1600;
+                    ctx.globalAlpha = 0.5 + Math.sin(s.twinkle + frame * 0.05) * 0.5;
+                    ctx.beginPath();
+                    ctx.arc(x, s.y, s.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+                
+                // Background mountains
+                ctx.fillStyle = 'rgba(218, 112, 214, 0.3)';
+                for (let i = 0; i < 5; i++) {
+                    const mountainX = i * 400 - camera.x * 0.3;
+                    const mountainY = 300 + i * 30;
+                    ctx.beginPath();
+                    ctx.moveTo(mountainX, canvas.height);
+                    ctx.lineTo(mountainX + 100, mountainY);
+                    ctx.lineTo(mountainX + 150, mountainY + 50);
+                    ctx.lineTo(mountainX + 300, canvas.height);
+                    ctx.fill();
+                }
+                
+                // Floating hearts in background
+                for (let i = 0; i < 8; i++) {
+                    const heartX = (i * 200 + frame * 0.3 + camera.x * 0.2) % 1600;
+                    const heartY = 150 + Math.sin(i + frame * 0.02) * 60;
+                    ctx.fillStyle = 'rgba(255, 182, 193, 0.3)';
+                    ctx.font = '24px Arial';
+                    ctx.fillText('💕', heartX, heartY);
+                }
+                
+                // Decorative clouds with more detail
+                for (let j = 0; j < 5; j++) {
+                    const cloudX = (j * 300 + frame * 0.5 + camera.x * 0.3) % 900;
+                    const cloudY = 100 + Math.sin(j + frame * 0.01) * 50;
+                    
+                    // Cloud shadow
+                    ctx.fillStyle = 'rgba(147, 112, 219, 0.2)';
+                    ctx.beginPath();
+                    ctx.arc(cloudX + 5, cloudY + 5, 40, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 35, cloudY + 5, 50, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 65, cloudY + 5, 40, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Main cloud
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                    ctx.beginPath();
+                    ctx.arc(cloudX, cloudY, 40, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 30, cloudY, 50, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 60, cloudY, 40, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 20, cloudY - 20, 35, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 40, cloudY - 20, 35, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Cloud highlights
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.beginPath();
+                    ctx.arc(cloudX + 10, cloudY - 10, 15, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 50, cloudY - 10, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Mood particles floating up
+                if (frame % 60 === 0) {
+                    particles.push({
+                        x: Math.random() * canvas.width + camera.x,
+                        y: canvas.height,
+                        vx: (Math.random() - 0.5) * 0.5,
+                        vy: -2,
+                        life: 200,
+                        emoji: ['😊', '💭', '✨', '💫'][Math.floor(Math.random() * 4)]
+                    });
+                }
+                
+                // Draw particles
+                particles.forEach(p => {
+                    const px = p.x - camera.x;
+                    ctx.globalAlpha = p.life / 200;
+                    ctx.font = '20px Arial';
+                    ctx.fillText(p.emoji, px, p.y);
+                });
+                ctx.globalAlpha = 1;
+                
+                // Platforms
+                platforms.forEach(p => {
+                    const x = p.x - camera.x;
+                    if (x > -p.width && x < canvas.width) {
+                        // Cloud shape with more detail
+                        ctx.fillStyle = p.type === 'bouncy' ? '#FFB6C1' : '#FFFFFF';
+                        ctx.beginPath();
+                        
+                        // Bottom of cloud
+                        ctx.moveTo(x + 20, p.y + p.height);
+                        ctx.lineTo(x + p.width - 20, p.y + p.height);
+                        
+                        // Right curve
+                        ctx.quadraticCurveTo(x + p.width, p.y + p.height, x + p.width, p.y + p.height/2);
+                        ctx.quadraticCurveTo(x + p.width, p.y, x + p.width - 20, p.y);
+                        
+                        // Top bubbles
+                        const bubbles = Math.floor(p.width / 30);
+                        for (let i = 0; i < bubbles; i++) {
+                            const bx = x + 20 + (i * (p.width - 40) / bubbles);
+                            ctx.arc(bx + 15, p.y, 15, Math.PI, 0, true);
+                        }
+                        
+                        // Left curve
+                        ctx.quadraticCurveTo(x, p.y, x, p.y + p.height/2);
+                        ctx.quadraticCurveTo(x, p.y + p.height, x + 20, p.y + p.height);
+                        ctx.closePath();
+                        ctx.fill();
+                        
+                        // Bounce effect
+                        if (p.bounce > 0) {
+                            p.bounce--;
+                            ctx.save();
+                            ctx.translate(0, -p.bounce);
+                            ctx.globalAlpha = 0.5;
+                            ctx.fill();
+                            ctx.restore();
+                        }
+                        
+                        // Cloud details and shading
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                        ctx.beginPath();
+                        ctx.arc(x + 30, p.y + 10, 8, 0, Math.PI * 2);
+                        ctx.arc(x + p.width - 30, p.y + 10, 8, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        // Platform sparkles for bouncy platforms
+                        if (p.type === 'bouncy' && frame % 30 === 0) {
+                            ctx.font = '16px Arial';
+                            ctx.fillText('✨', x + Math.random() * p.width, p.y - 10);
+                        }
+                    }
+                });
+                
+                // Enemies
+                enemies.forEach(e => {
+                    const x = e.x - camera.x;
+                    // Remove background rectangle - just show the emoji
+                    ctx.font = '36px Arial';
+                    ctx.fillText(e.emotion, x, e.y + 36);
+                    
+                    // Frozen effect - simple snowflake
+                    if (e.frozen > 0) {
+                        ctx.font = '24px Arial';
+                        const snowflakeY = e.y - 15 + Math.sin(frame * 0.05) * 3;
+                        ctx.fillText('❄️', x + e.width/2 - 12, snowflakeY);
+                        ctx.font = '36px Arial';
+                    }
+                });
+                
+                // Collectibles with glow effect
+                collectibles.forEach(c => {
+                    const x = c.x - camera.x;
+                    const float = Math.sin(frame * 0.05 + c.x) * 5;
+                    
+                    // Glow effect
+                    ctx.save();
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = c.color;
+                    ctx.font = '32px Arial';
+                    ctx.fillText(c.icon, x + 4, c.y + 30 + float);
+                    ctx.restore();
+                });
+                
+                // Rainbows (now light rays)
+                rainbows.forEach(r => {
+                    const x = r.x - camera.x;
+                    // Gradient light ray effect
+                    const gradient = ctx.createLinearGradient(x, r.y, x + r.width, r.y);
+                    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+                    gradient.addColorStop(0.5, r.color || '#FFD700');
+                    gradient.addColorStop(1, 'rgba(255, 255, 255, 0.2)');
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(x, r.y, r.width, r.height);
+                    
+                    // Glow effect
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = r.color || '#FFD700';
+                    ctx.fillRect(x, r.y, r.width, r.height);
+                    ctx.shadowBlur = 0;
+                });
+                
+                // Player
+                if (player.invulnerable === 0 || Math.floor(frame / 5) % 2 === 0) {
+                    drawSprite(waltSprite, player.x - camera.x, player.y, 2, player.facing < 0);
+                    
+                    // Star effect when invulnerable
+                    if (player.invulnerable > 0) {
+                        ctx.save();
+                        ctx.globalAlpha = 0.5;
+                        for (let i = 0; i < 3; i++) {
+                            const starX = (player.x - camera.x) + player.width/2 + Math.cos(frame * 0.1 + i * 2) * 30;
+                            const starY = player.y + player.height/2 + Math.sin(frame * 0.1 + i * 2) * 20;
+                            ctx.fillStyle = '#FFD700';
+                            ctx.font = '20px Arial';
+                            ctx.fillText('⭐', starX - 10, starY + 10);
+                        }
+                        ctx.restore();
+                    }
+                }
+                
+                // Pet
+                const bounce = Math.sin(frame * 0.1) * 3;
+                drawSprite(petSprite, pet.x - camera.x, pet.y + bounce, 3);
+                
+                // Portal with enhanced effects - FIXED POSITION
+                if (player.x > 19000) {
+                    const portalX = 20700;
+                    const px = portalX - camera.x;
+                    
+                    // Only draw if portal is visible on screen
+                    if (px > -200 && px < canvas.width + 200) {
+                        // Portal glow
+                        const glow = ctx.createRadialGradient(px, 300, 0, px, 300, 150);
+                        glow.addColorStop(0, 'rgba(255, 182, 193, 0.4)');
+                        glow.addColorStop(1, 'rgba(147, 112, 219, 0)');
+                        ctx.fillStyle = glow;
+                        ctx.fillRect(px - 150, 150, 300, 300);
+                        
+                        // Portal rings
+                        for (let i = 0; i < 6; i++) {
+                            ctx.strokeStyle = ['#FFB6C1', '#FF69B4', '#DDA0DD', '#9370DB', '#87CEEB', '#F0F8FF'][i];
+                            ctx.lineWidth = 4;
+                            ctx.beginPath();
+                            ctx.arc(px, 300, 50 + i * 20 + Math.sin(frame * 0.05 + i) * 15, 0, Math.PI * 2);
+                            ctx.stroke();
+                        }
+                        
+                        // Portal particles
+                        if (frame % 10 === 0) {
+                            particles.push({
+                                x: portalX + (Math.random() - 0.5) * 100,
+                                y: 300 + (Math.random() - 0.5) * 100,
+                                vx: (Math.random() - 0.5) * 2,
+                                vy: -Math.random() * 2,
+                                life: 60,
+                                emoji: '✨'
+                            });
+                        }
+                        
+                        // Portal sign
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.font = 'bold 20px Courier New';
+                        ctx.fillText('BOSS →', px - 30, 150);
+                        
+                        // Distance indicator
+                        if (player.x > 18000 && player.x < 20000) {
+                            const distance = Math.floor((20700 - player.x) / 100);
+                            ctx.font = '16px Courier New';
+                            ctx.fillText(`Distancia: ${distance}m`, canvas.width/2 - 50, 100);
+                        }
+                    }
+                }
+            } else if (gamePhase === 'battle') {
+                renderBattle();
+            }
+        }
+        
+        // Battle functions
+        function handleBattleOption() {
+            const options = ['fight', 'act', 'item', 'mercy'];
+            const action = options[selectedOption];
+            
+            switch(action) {
+                case 'fight':
+                    battleState = 'animating';
+                    const damage = 12 + Math.floor(emotionLevel / 10);
+                    bossHP = Math.max(0, bossHP - damage);
+                    showMessage(`🌈 ¡Atacas! Daño: ${damage}`);
+                    setTimeout(() => bossHP <= 0 ? endBattle(false) : startDodgePhase(), 1500);
+                    break;
+                case 'act':
+                    showMessage('😢 Nube Llorona - Una nube triste corrompida');
+                    setTimeout(() => startDodgePhase(), 2000);
+                    break;
+                case 'item':
+                    if (player.inventory.length > 0) {
+                        // Show inventory menu
+                        let itemUsed = false;
+                        const invItem = player.inventory[0]; // Use first item
+                        
+                        switch(invItem.power) {
+                            case 'cotton':
+                                if (!bossCalming) {
+                                    bossCalming = true;
+                                    bossHP -= 20;
+                                    showMessage('🍭 ¡Le das algodón! La nube se calma...');
+                                    setTimeout(() => startCalmPhase(), 2000);
+                                    itemUsed = true;
+                                }
+                                break;
+                            case 'cupcake':
+                                playerBattleHP = Math.min(20, playerBattleHP + 8);
+                                showMessage('🧁 ¡Cupcake curativo! +8 HP');
+                                itemUsed = true;
+                                break;
+                            case 'shield':
+                                showMessage('🛡️ ¡Escudo activado! Reduces daño por 3 turnos');
+                                player.shieldTurns = 3;
+                                itemUsed = true;
+                                break;
+                            case 'pizza':
+                                playerBattleHP = 20;
+                                showMessage('🍕 ¡Pizza completa! HP al máximo');
+                                itemUsed = true;
+                                break;
+                        }
+                        
+                        if (itemUsed) {
+                            player.inventory.shift(); // Remove used item
+                            setTimeout(() => startDodgePhase(), 2000);
+                        } else {
+                            showMessage('❌ No puedes usar eso ahora');
+                        }
+                    } else {
+                        showMessage('❌ Sin objetos útiles');
+                        setTimeout(() => startDodgePhase(), 1500);
+                    }
+                    break;
+                case 'mercy':
+                  case 'mercy':
+    // Mensaje indicando que no hay ruta pacífica
+    showMessage('🤷 No hay ruta pacífica aquí. ¡Sigue luchando!', 2000);
+    // Vuelve al bullet hell tras mostrarlo
+    setTimeout(() => startDodgePhase(), 2000);
+    break;
+            }
+        }
+        
+        function startDodgePhase() {
+            battleState = 'dodging';
+            bullets = [];
+            turnCount++;
+            
+            const messages = [
+                "😢 Nube Llorona: *sniff* ¿Por qué todo es tan triste?",
+                "😢 Nube Llorona: ¡Nadie responde sus Mood Q!",
+                "😢 Nube Llorona: ¡Mi badge de Mood Keeper está oxidado de lágrimas!",
+                "😢 Nube Llorona: *llora torrencialmente*"
+            ];
+            
+            if (turnCount <= messages.length) {
+                showMessage(messages[turnCount - 1], 2500);
+            }
+            
+            let timer = 0;
+            const interval = setInterval(() => {
+                timer++;
+                
+               // ── Tears rain (ligeramente menos frecuente y con 1 bala extra) ──
+        if (timer % 19 === 0) {
+            for (let i = 0; i < 1 + Math.floor(turnCount / 3); i++) {
+                bullets.push({
+                    x: battleBox.x + Math.random() * battleBox.width,
+                    y: battleBox.y - 10,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: 2.5 + turnCount * 0.2,
+                    size: 10,
+                    color: '#87CEEB'
+                });
+            }
+        }
+
+        // ── Emotional waves (menos frecuentes) ──
+        if (timer % 48 === 0 && turnCount > 1) {
+            for (let i = 0; i < 4; i++) {
+                bullets.push({
+                    x: battleBox.x - 20,
+                    y: battleBox.y + battleBox.height/2 + Math.sin(i) * 30,
+                    vx: 3,
+                    vy: Math.cos(timer * 0.1 + i) * 1.5,
+                    size: 12,
+                    color: '#9370DB'
+                });
+            }
+        }
+                // Mood spiral - MENOS BALAS
+                if (timer % 60 === 0 && turnCount > 2) { // Aumentado de 50 a 60
+                    const cx = battleBox.x + battleBox.width / 2;
+                    const cy = battleBox.y + battleBox.height / 2;
+                    for (let i = 0; i < 6; i++) { // Reducido de 8 a 6
+                        const angle = (Math.PI * 2 / 6) * i + timer * 0.05;
+                        bullets.push({
+                            x: cx + Math.cos(angle) * 50,
+                            y: cy + Math.sin(angle) * 30,
+                            vx: Math.cos(angle + Math.PI/2) * 2.5, // Reducido de 3 a 2.5
+                            vy: Math.sin(angle + Math.PI/2) * 2.5, // Reducido de 3 a 2.5
+                            size: 8,
+                            color: '#FF69B4'
+                        });
+                    }
+                }
+                
+                // Crying burst - MENOS INTENSO
+                if (timer % 100 === 0 && turnCount > 3) { // Aumentado de 80 a 100
+                    showMessage("💧 ¡EXPLOSIÓN DE LÁGRIMAS!", 1000);
+                    const cx = battleBox.x + battleBox.width / 2;
+                    const cy = battleBox.y + battleBox.height / 2;
+                    for (let i = 0; i < 12; i++) { // Reducido de 16 a 12
+                        const angle = (Math.PI * 2 / 12) * i;
+                        bullets.push({
+                            x: cx,
+                            y: cy,
+                            vx: Math.cos(angle) * 4, // Reducido de 5 a 4
+                            vy: Math.sin(angle) * 4, // Reducido de 5 a 4
+                            size: 6,
+                            color: '#4169E1'
+                        });
+                    }
+                }
+                
+                if (timer > 220 + turnCount * 25) { // Reducido de 250 a 220 y de 30 a 25
+                    clearInterval(interval);
+                    endDodgePhase();
+                }
+            }, 1000/60);
+        }
+        
+        function startCalmPhase() {
+            battleState = 'dodging';
+            bullets = [];
+            let timer = 0;
+            const interval = setInterval(() => {
+                timer++;
+                
+                // Gentle rain
+                if (timer % 40 === 0) {
+                    bullets.push({
+                        x: battleBox.x + Math.random() * battleBox.width,
+                        y: battleBox.y - 10,
+                        vx: 0,
+                        vy: 1.5,
+                        size: 8,
+                        color: '#FFB6C1',
+                        friendly: true
+                    });
+                }
+                
+                if (timer > 200) {
+                    clearInterval(interval);
+                    endDodgePhase();
+                }
+            }, 1000/60);
+        }
+        
+        function endDodgePhase() {
+            battleState = 'menu';
+            bullets = [];
+            if (playerBattleHP <= 0) {
+                gamePhase = 'platformer';
+                player.x = 100;
+                player.y = 300;
+                playerBattleHP = 20;
+                bossHP = 100;
+                showMessage('💔 Regresando...');
+            }
+        }
+        
+       function endBattle() {
+    gamePhase = 'ending';
+    showMessage('💫 ¡Victoria!', 5000);
+
+    setTimeout(() => {
+        const finalScore = score + 500;
+        showMessage(`🏆 Puntuación: ${finalScore}`, 10000);
+        scoreEl.textContent = finalScore;
+
+        showMessage('¡Gracias por jugar a esta demo! 🐶🤖', 5000);
+    }, 6000);
+}
+
+        
+        function updateBattle() {
+            if (battleState === 'dodging') {
+                // Move soul
+                const speed = 4;
+                if (keys['ArrowLeft']) soul.x -= speed;
+                if (keys['ArrowRight']) soul.x += speed;
+                if (keys['ArrowUp']) soul.y -= speed;
+                if (keys['ArrowDown']) soul.y += speed;
+                
+                // Bounds
+                soul.x = Math.max(battleBox.x + soul.size/2, 
+                         Math.min(soul.x, battleBox.x + battleBox.width - soul.size/2));
+                soul.y = Math.max(battleBox.y + soul.size/2, 
+                         Math.min(soul.y, battleBox.y + battleBox.height - soul.size/2));
+                
+                // Bullet collision
+                bullets = bullets.filter(b => {
+                    b.x += b.vx;
+                    b.y += b.vy;
+                    
+                    const dist = Math.sqrt((b.x - soul.x)**2 + (b.y - soul.y)**2);
+                    if (dist < b.size + soul.size/2) {
+                        if (b.friendly) {
+                            playerBattleHP = Math.min(20, playerBattleHP + 1);
+                        } else {
+                            let damage = 1;
+                            if (player.shieldTurns > 0) {
+                                damage = 0; // Shield blocks damage
+                                player.shieldTurns--;
+                                showMessage('🛡️ ¡Bloqueado!', 500);
+                            }
+                            playerBattleHP = Math.max(0, playerBattleHP - damage);
+                        }
+                        playerHPEl.textContent = playerBattleHP;
+                        return false;
+                    }
+                    
+                    return b.x > -50 && b.x < 850 && b.y > -50 && b.y < 650;
+                });
+            }
+        }
+        
+        function renderBattle() {
+            // Background
+            const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bg.addColorStop(0, '#E6E6FA');
+            bg.addColorStop(0.5, '#9370DB');
+            bg.addColorStop(1, '#4169E1');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Boss - Crying Cloud with sprite
+            const bossY = 50 + Math.sin(frame * 0.05) * 10; // Floating effect
+            drawSprite(cryingCloudSprite, 350, bossY, 3);
+            
+            // Tears animation
+            if (frame % 30 === 0) {
+                particles.push({
+                    x: 400 + Math.random() * 50,
+                    y: bossY + 100,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: 3,
+                    size: 5,
+                    life: 100,
+                    color: '#87CEEB'
+                });
+            }
+            
+            // Boss HP
+            ctx.fillStyle = '#000';
+            ctx.fillRect(250, 20, 300, 25);
+            ctx.fillStyle = bossHP > 30 ? '#FFD700' : '#FF6B35';
+            ctx.fillRect(250, 20, (bossHP / 100) * 300, 25);
+            ctx.strokeStyle = '#FFF';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(250, 20, 300, 25);
+            
+            // Battle box
+            if (battleState === 'dodging') {
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(battleBox.x, battleBox.y, battleBox.width, battleBox.height);
+                
+                // Bullets
+                bullets.forEach(b => {
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                
+                // Soul
+                ctx.fillStyle = '#FF0000';
+                ctx.beginPath();
+                ctx.moveTo(soul.x, soul.y + soul.size * 0.3);
+                ctx.bezierCurveTo(soul.x, soul.y - soul.size * 0.3, soul.x - soul.size * 0.5, soul.y - soul.size * 0.3, soul.x - soul.size * 0.5, soul.y);
+                ctx.bezierCurveTo(soul.x - soul.size * 0.5, soul.y + soul.size * 0.3, soul.x, soul.y + soul.size * 0.7, soul.x, soul.y + soul.size * 0.7);
+                ctx.bezierCurveTo(soul.x, soul.y + soul.size * 0.7, soul.x + soul.size * 0.5, soul.y + soul.size * 0.3, soul.x + soul.size * 0.5, soul.y);
+                ctx.bezierCurveTo(soul.x + soul.size * 0.5, soul.y - soul.size * 0.3, soul.x, soul.y - soul.size * 0.3, soul.x, soul.y + soul.size * 0.3);
+                ctx.fill();
+            }
+            
+            // Menu
+            if (battleState === 'menu') {
+                ctx.fillStyle = '#2c1810';
+                ctx.fillRect(50, 440, 700, 100);
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(50, 440, 700, 100);
+                
+                const options = ['⚔️ LUCHAR', '💬 ACTUAR', '🎒 OBJETO', '❤️ PIEDAD'];
+                options.forEach((opt, i) => {
+                    ctx.fillStyle = i === selectedOption ? '#FFD700' : '#FFF';
+                    ctx.font = i === selectedOption ? 'bold 20px Courier New' : '18px Courier New';
+                    ctx.fillText(opt, 100 + i * 150, 490);
+                    
+                    if (i === selectedOption) {
+                        ctx.fillText('>', 80 + i * 150, 490);
+                    }
+                });
+            }
+            
+            // Player section in battle
+            ctx.save();
+            ctx.translate(50, 350);
+            drawSprite(waltSprite, 0, 0, 2, false);
+            ctx.restore();
+            
+            // Pet in battle
+            ctx.save();
+            ctx.translate(100, 380);
+            drawSprite(petSprite, 0, 0, 2);
+            ctx.restore();
+            
+            // Player HP
+            ctx.fillStyle = '#FFF';
+            ctx.font = 'bold 20px Courier New';
+            ctx.fillText(`WALT HP: ${playerBattleHP}/20`, 20, 580);
+            
+           // ── Inventario oculto en batalla ──
+// if (player.inventory.length > 0 && battleState === 'menu') {
+//     ctx.font = '16px Courier New';
+//     ctx.fillText('Inventario:', 600, 480);
+//     player.inventory.forEach((item, idx) => {
+//         ctx.fillText(`${item.icon}`, 600 + idx * 30, 510);
+//     });
+// }
+            
+            // Shield indicator
+            if (player.shieldTurns > 0) {
+                ctx.fillStyle = 'rgba(65, 105, 225, 0.3)';
+                ctx.beginPath();
+                ctx.arc(80, 365, 40, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#4169E1';
+                ctx.font = 'bold 16px Courier New';
+                ctx.fillText(player.shieldTurns.toString(), 75, 370);
+            }
+        }
+        
+        // Game loop
+        function gameLoop() {
+            frame++;
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Initialize
+      const bgMusic = new Audio('musicanivel2.mp3');
+bgMusic.loop = true;
+bgMusic.volume = 0.5; // ajusta el volumen de 0.0 a 1.0
+
+// Intentar reproducir inmediatamente
+bgMusic.play().catch(() => {
+  // Si falla (política de autoplay), reproducir tras el primer click del jugador
+  document.addEventListener('click', () => {
+    bgMusic.play();
+  }, { once: true });
+});
+        createLevel();
+        gameLoop();
+    </script>
+</body>
+</html>

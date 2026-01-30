@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Walt vs Glitchy - Intro Completa</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    /* === ESTILOS GENERALES === */
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f5f8ff;
+      color: #2d3546;
+      transition: background 1.2s;
+      overflow-x: hidden;
+    }
+
+    /* === FASE 1: DASHBOARD NORMAL === */
+    .container { display: flex; }
+    .sidebar { 
+      width: 70px; 
+      background: #e9eefc; 
+      min-height: 100vh; 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      padding: 24px 0 12px 0; 
+      gap: 24px;
+    }
+    .sidebar .icon { 
+      width: 36px; 
+      height: 36px; 
+      background: #fff; 
+      border-radius: 12px; 
+      margin-bottom: 8px; 
+      box-shadow: 0 2px 8px #dbeafe3a; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      font-size: 20px; 
+      cursor: pointer; 
+      transition: background 0.15s, transform 0.5s;
+    }
+    .sidebar .icon.selected, .sidebar .icon:hover { 
+      background: #e07cff; 
+      color: #fff; 
+    }
+    .main-section { 
+      flex: 1; 
+      display: flex; 
+      flex-direction: column; 
+      min-height: 100vh;
+    }
+    .header { 
+      padding: 20px 36px 6px 36px; 
+      background: #f5f8ff; 
+      display: flex; 
+      align-items: center; 
+      justify-content: space-between; 
+      border-bottom: 1.5px solid #e3e8f7; 
+      transition: background 0.5s;
+    }
+    .header .logo { 
+      font-weight: 600; 
+      font-size: 22px; 
+      letter-spacing: 1px; 
+      color: #e07cff; 
+      transition: color .3s;
+    }
+    .header .search-bar { 
+      width: 400px; 
+      padding: 10px 16px; 
+      border-radius: 22px; 
+      border: 1.5px solid #e3e8f7; 
+      background: #fff; 
+      font-size: 15px; 
+      outline: none; 
+      transition: background .3s;
+    }
+    .header .profile { 
+      width: 38px; 
+      height: 38px; 
+      background: #c2cfff; 
+      border-radius: 50%; 
+      overflow: hidden; 
+      border: 2px solid #fff; 
+      margin-left: 18px;
+    }
+    .dashboard-content { 
+      display: grid; 
+      grid-template-columns: 320px 1fr 320px; 
+      gap: 20px; 
+      padding: 28px 36px 0 36px; 
+      transition: background .5s;
+    }
+    .left-col, .right-col, .center-col { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 16px; 
+    }
+    .left-col { gap: 22px; }
+    .welcome-card, .badges-card, .winners-card, .kudos-card, .events-card, 
+    .celebrations-card, .out-team-card, .service-card, .post-card { 
+      background: #fff; 
+      border-radius: 15px; 
+      box-shadow: 0 1.5px 8px #dbeafe37; 
+      padding: 14px 16px; 
+      transition: background .5s, color .5s;
+    }
+    .welcome-card { 
+      border-radius: 18px; 
+      padding: 24px 22px; 
+      font-size: 19px; 
+      font-weight: 500; 
+    }
+    .badges-list { 
+      display: flex; 
+      gap: 6px; 
+      margin-top: 8px; 
+    }
+    .badge { 
+      width: 36px; 
+      height: 36px; 
+      border-radius: 50%; 
+      background: #fde68a; 
+      border: 2px solid #fff; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      font-size: 20px; 
+      box-shadow: 0 2px 5px #fbbf24a0;
+    }
+    .services { 
+      display: flex; 
+      gap: 16px; 
+      margin-bottom: 8px; 
+    }
+    .service-card { 
+      padding: 20px 0 14px 0; 
+      width: 140px; 
+      text-align: center; 
+      font-weight: 500; 
+      font-size: 15px; 
+    }
+    .service-card .emoji { 
+      font-size: 28px; 
+      display: block; 
+      margin-bottom: 7px; 
+    }
+    .post-card { 
+      box-shadow: 0 2px 12px #c3ceff29; 
+      padding: 18px 24px; 
+    }
+    .post-header { 
+      display: flex; 
+      align-items: center; 
+      gap: 10px; 
+      margin-bottom: 7px; 
+    }
+    .post-profile { 
+      width: 35px; 
+      height: 35px; 
+      border-radius: 50%; 
+      background: #fef3c7; 
+    }
+    .post-badges { 
+      background: #7c3aed; 
+      color: #fff; 
+      border-radius: 8px; 
+      padding: 3px 7px; 
+      font-size: 12px; 
+      margin-left: 4px;
+    }
+    .post-content { 
+      font-size: 16px; 
+      margin-bottom: 12px; 
+      margin-top: 4px; 
+    }
+    .events-title { 
+      font-weight: 700; 
+      color: #3b46ab; 
+      margin-bottom: 14px; 
+    }
+    .event-item { 
+      background: #f0eafe; 
+      border-radius: 8px; 
+      padding: 7px 10px; 
+      margin-bottom: 8px; 
+      font-size: 14px; 
+      display: flex; 
+      flex-direction: column;
+    }
+    .event-date { 
+      font-weight: 700; 
+      color: #a021d9; 
+      font-size: 13px; 
+    }
+    .see-all { 
+      color: #a021d9; 
+      font-size: 14px; 
+      float: right; 
+      text-decoration: none; 
+    }
+
+    /* === EFECTOS GLITCH === */
+    .glitch { 
+      animation: glitch-skew 1.2s infinite linear alternate; 
+      position: relative; 
+      color: #fff !important;
+    }
+    .glitch::before, .glitch::after { 
+      content: attr(data-text); 
+      position: absolute; 
+      left: 0; 
+      top: 0; 
+      width: 100%; 
+      height: 100%; 
+      opacity: .75; 
+      pointer-events: none; 
+      z-index: 4;
+    }
+    .glitch::before { 
+      color: #0ff; 
+      transform: translate(-2px, 1px); 
+      mix-blend-mode: lighten; 
+      filter: blur(1.5px); 
+      animation: glitch-anim 0.23s infinite linear alternate-reverse;
+    }
+    .glitch::after { 
+      color: #ff0; 
+      transform: translate(3px, -1px); 
+      mix-blend-mode: lighten; 
+      filter: blur(1.1px); 
+      animation: glitch-anim2 0.19s infinite linear alternate-reverse;
+    }
+    @keyframes glitch-anim { 
+      0% { transform: translate(2px, 0px);} 
+      20% { transform: translate(-2px, 2px);} 
+      40% { transform: translate(-5px, 1px);} 
+      60% { transform: translate(3px, 1px);} 
+      80% { transform: translate(-1px, -1px);} 
+      100% { transform: translate(2px, 0px);} 
+    }
+    @keyframes glitch-anim2 { 
+      0% { transform: translate(-1px, 2px);} 
+      20% { transform: translate(2px, -2px);} 
+      40% { transform: translate(3px, 2px);} 
+      60% { transform: translate(-2px, -1px);} 
+      80% { transform: translate(1px, 2px);} 
+      100% { transform: translate(-1px, 2px);} 
+    }
+    @keyframes glitch-skew { 
+      0% { transform: skew(0deg, 0deg);} 
+      30% { transform: skew(1.5deg, -1.5deg);} 
+      60% { transform: skew(-1.5deg, 2deg);} 
+      100% { transform: skew(0deg, 0deg);} 
+    }
+    .static { 
+      pointer-events: none; 
+      z-index: 1000; 
+      position: fixed; 
+      inset: 0; 
+      background: repeating-linear-gradient( to bottom, #fff0 0px, #fff0 2px, #d6c8ff22 2px, #fff0 4px ); 
+      mix-blend-mode: lighten; 
+      opacity: .28; 
+      animation: static-move .14s infinite linear; 
+      display: none;
+    }
+    @keyframes static-move { 
+      0% {background-position: 0 0;} 
+      100% {background-position: 0 8px;} 
+    }
+    .error-overlay { 
+      position: fixed; 
+      z-index: 1200; 
+      inset: 0; 
+      background: rgba(23,19,41,0.90); 
+      color: #fff; 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      justify-content: center; 
+      font-size: 2rem; 
+      letter-spacing: .03em; 
+      font-weight: bold; 
+      text-align: center; 
+      opacity: 0; 
+      pointer-events: none; 
+      transition: opacity .4s;
+    }
+    .error-overlay.show { 
+      opacity: 1; 
+      pointer-events: all;
+    }
+
+    /* === BSOD === */
+    #bsod-overlay { 
+      display: none; 
+      position: fixed; 
+      z-index: 20000; 
+      inset: 0; 
+      background: #0271c6; 
+      color: #fff; 
+      font-family: 'Segoe UI', 'Consolas', Arial, monospace; 
+      align-items: center; 
+      justify-content: center; 
+      flex-direction: column; 
+      font-size: 1.75rem; 
+      text-align: left; 
+      animation: bsod-fadein 1.5s cubic-bezier(.85,.01,.7,1);
+    }
+    #bsod-content { 
+      position: relative; 
+      z-index:2; 
+      width:100%; 
+      max-width:600px; 
+      min-height:350px; 
+      margin:auto; 
+      padding:48px 32px 120px 32px; 
+      background: none; 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      justify-content: flex-end;
+    }
+    #bsod-btn-move { 
+      margin-top:42px; 
+      padding:12px 38px; 
+      background:#fff; 
+      color:#0271c6; 
+      border-radius:24px; 
+      font-weight:bold; 
+      border:none; 
+      cursor:pointer; 
+      font-size:1.22rem; 
+      position: absolute; 
+      left:50%; 
+      top:80%; 
+      transform:translate(-50%,-50%); 
+      transition: left 0.18s, top 0.18s;
+    }
+    @keyframes bsod-fadein { 
+      from { opacity: 0; } 
+      to { opacity: 1; } 
+    }
+
+    /* === CUSTOM CURSOR === */
+    #custom-cursor { 
+      position: fixed; 
+      width: 36px; 
+      height: 36px; 
+      pointer-events: none; 
+      z-index: 20000; 
+      left: 0; 
+      top: 0; 
+      transform: translate(-50%, -50%); 
+      background: rgba(224,124,255,0.92); 
+      border: 2.5px solid #fff; 
+      border-radius: 50%; 
+      box-shadow: 0 0 14px #e07cff6b; 
+      transition: background .15s, border .15s; 
+      display: none; 
+      mix-blend-mode: lighten; 
+    }
+    body.hide-real-cursor, body.hide-real-cursor * { 
+      cursor: none !important; 
+    }
+
+    /* === FASE 3: DASHBOARD GLITCHEADO === */
+    body.glitch-reboot { 
+      background: #281c37 !important; 
+    }
+    body.glitch-reboot .header, body.glitch-reboot .dashboard-content { 
+      background: #32205c !important; 
+    }
+    body.glitch-reboot .logo { 
+      color: #00e5ff !important; 
+      text-shadow: 0 0 7px #00e5ff88, 0 0 16px #ff4081aa; 
+      letter-spacing: 5px; 
+      font-size: 2rem; 
+    }
+    body.glitch-reboot .sidebar .icon { 
+      background: #2ef6ff !important; 
+      color: #31234e; 
+      transform: rotate(-12deg) scale(1.2);
+    }
+    body.glitch-reboot .sidebar .icon.selected { 
+      background: #ff4081 !important; 
+      color: #fff;
+    }
+    body.glitch-reboot .service-card, 
+    body.glitch-reboot .welcome-card, 
+    body.glitch-reboot .post-card, 
+    body.glitch-reboot .events-card, 
+    body.glitch-reboot .badges-card { 
+      background: #3e245a !important; 
+      color: #e0e0e0 !important;
+    }
+    body.glitch-reboot .badge { 
+      background: #ff4081 !important; 
+      color: #fff;
+    }
+    body.glitch-reboot .event-date { 
+      color: #ff4081 !important;
+    }
+    body.glitch-reboot .service-card .emoji { 
+      font-size: 32px; 
+      animation: glitchySpin 1.5s infinite linear alternate; 
+    }
+    @keyframes glitchySpin { 
+      0%{transform:rotate(0deg);} 
+      100%{transform:rotate(14deg);} 
+    }
+    .wiggle { 
+      animation: wiggle 1s infinite alternate linear; 
+    }
+    @keyframes wiggle { 
+      0%{transform:rotate(-1.6deg);} 
+      100%{transform:rotate(2deg);} 
+    }
+
+    /* === GLITCHY PERSONAJE === */
+    #glitchy-canvas { 
+      position: fixed; 
+      left: 50%; 
+      top: 44%; 
+      z-index: 3000; 
+      transform: translate(-50%, -50%) scale(1.8);
+      display: none;
+      image-rendering: pixelated;
+    }
+    #glitchy-dialog { 
+      position: fixed; 
+      left: 58%; 
+      top: 36%; 
+      transform: translate(-50%, -50%); 
+      background: #fffbe6; 
+      color: #3e245a; 
+      border-radius: 22px; 
+      padding: 23px 38px; 
+      z-index: 3010; 
+      font-size: 1.12rem; 
+      font-weight: bold; 
+      box-shadow: 0 2px 12px #28204870; 
+      border: 2.5px solid #ff4081; 
+      opacity: 0; 
+      pointer-events: none; 
+      transition: opacity .44s;
+    }
+    #glitchy-dialog.show { 
+      opacity: 1; 
+      pointer-events: all; 
+      animation: shake 0.8s cubic-bezier(.34,.17,.95,.41) 1;
+    }
+    @keyframes shake { 
+      0% { transform: translate(-50%, -50%) rotate(-2deg); } 
+      30% { transform: translate(-49%, -49%) rotate(2deg); } 
+      55% { transform: translate(-51%, -52%) rotate(-3deg); } 
+      100% { transform: translate(-50%, -50%) rotate(0deg); } 
+    }
+
+    /* === FASE 4: ESCENA FINAL === */
+    #final-scene {
+      position: fixed;
+      inset: 0;
+      background: #181826;
+      z-index: 30000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #scene {
+      position: relative;
+      width: 550px;
+      height: 280px;
+      background: linear-gradient(to top, #22284a 85%, #484ad8 100%);
+      border-radius: 24px;
+      box-shadow: 0 8px 48px #0008, 0 0 0 3px #493ab2cc;
+      overflow: hidden;
+      border: 4px solid #33325c;
+    }
+    #destroyed-ui {
+      position: absolute;
+      left: 25px; top: 35px;
+      width: 450px;
+      height: 70px;
+      background: repeating-linear-gradient(90deg,#4b365e,#4b365e 6px,#31234e 7px,#31234e 14px);
+      border-radius: 12px;
+      filter: blur(1.5px) contrast(1.2);
+      box-shadow: 0 2px 12px #10123caa;
+      z-index: 0;
+    }
+    #static-final {
+      position: absolute;
+      inset: 0;
+      background: 
+        repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(255, 255, 255, 0.03) 2px,
+          rgba(255, 255, 255, 0.03) 4px
+        ),
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 2px,
+          rgba(255, 255, 255, 0.02) 2px,
+          rgba(255, 255, 255, 0.02) 4px
+        );
+      opacity: 0.8;
+      z-index: 10;
+      mix-blend-mode: lighten;
+      pointer-events: none;
+      animation: static-shift 0.2s steps(5) infinite;
+    }
+    @keyframes static-shift {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, -2px); }
+      50% { transform: translate(2px, 0); }
+      75% { transform: translate(-1px, 2px); }
+      100% { transform: translate(1px, -1px); }
+    }
+    #glitchy-final, #walt-holder, #portal, #snack {
+      position: absolute;
+    }
+    #glitchy-final {
+      left: 56px; top: 112px;
+      z-index: 20;
+      image-rendering: pixelated;
+    }
+    #walt-holder {
+      left: 360px; top: 100px;
+      z-index: 22;
+      transition: opacity 0.6s, left 0.6s;
+      opacity: 0;
+      pointer-events: none;
+      width: 90px;
+      height: 120px;
+    }
+    #walt-robot {
+      transform: scale(1.2);
+      image-rendering: pixelated;
+    }
+    #snack {
+      left: 136px; top: 140px;
+      width: 22px; height: 22px;
+      z-index: 14;
+      opacity: 1;
+      background: radial-gradient(ellipse at 60% 60%, #ffe4a1 60%, #f8a534 90%);
+      border-radius: 50%;
+      border: 2px solid #ffd089;
+      box-shadow: 0 2px 8px #ffb142;
+      transition: opacity .25s;
+    }
+    #portal {
+      left: 420px; top: 155px;
+      width: 44px; height: 66px;
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      background: none;
+      transition: opacity .45s;
+      display: none;
+    }
+    #portal-flame {
+      width: 100%; height: 100%;
+      border-radius: 40% 60% 55% 45%/40% 65% 55% 50%;
+      background: radial-gradient(ellipse at 65% 80%, #fffbe6 24%, #ffb742 38%, #ff6c36 54%, #d64e00 100%);
+      box-shadow: 0 0 24px 10px #ffa30077, 0 0 32px 22px #ff660055;
+      position: absolute;
+      left: 0; top: 0;
+      animation: flameflicker .44s infinite alternate;
+      filter: blur(0.5px) contrast(1.15);
+    }
+    @keyframes flameflicker {
+      0% { transform: scaleY(1.1) scaleX(1.04);}
+      100% { transform: scaleY(0.98) scaleX(1);}
+    }
+    #dialogue {
+      position: absolute;
+      left: 22px; bottom: 18px; min-width: 250px; max-width: 480px;
+      background: rgba(35,28,62,0.96);
+      color: #ffeefd;
+      font-size: 1.13rem;
+      border-radius: 12px;
+      box-shadow: 0 2px 14px #29105255;
+      padding: 12px 16px;
+      font-family: 'Segoe UI', 'Arial', monospace;
+      z-index: 99;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .4s;
+      border: 2px solid #ce8df4;
+      text-shadow: 0 1px 0 #471956, 0 0 1px #fff2;
+      line-height: 1.6;
+    }
+    #skip-btn {
+      position: absolute;
+      top: 10px; right: 22px;
+      background: #e07cff;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      font-weight: 600;
+      padding: 7px 16px;
+      font-size: 1.05rem;
+      cursor: pointer;
+      z-index: 110;
+      box-shadow: 0 2px 8px #2d115733;
+      transition: background .18s;
+      opacity: 0.91;
+    }
+    #skip-btn:hover { background: #d475f0; }
+    
+    #start-btn {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #e07cff;
+      color: #fff;
+      border: none;
+      border-radius: 24px;
+      font-weight: 700;
+      padding: 12px 28px;
+      font-size: 1.1rem;
+      cursor: pointer;
+      z-index: 99999;
+      box-shadow: 0 4px 16px #e07cff55;
+      transition: all .3s;
+      display: none;
+    }
+    #start-btn:hover { 
+      background: #d475f0;
+      transform: scale(1.05);
+      box-shadow: 0 6px 20px #e07cff77;
+    }
+    
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    /* Walt Sprite Styles */
+    .robot {
+      display: grid;
+      grid-template-columns: repeat(10, 5px);
+      gap: 0;
+    }
+    .pixel {
+      width: 5px;
+      height: 5px;
+    }
+    .pixel.empty { background: transparent; }
+    .pixel.red { background: #ff4444; }
+    .pixel.orange { background: #ff8800; }
+    .pixel.yellow { background: #ffcc00; }
+    .pixel.blue { background: #4488ff; }
+    .pixel.dark-blue { background: #2255cc; }
+    .pixel.white { background: #ffffff; }
+    .pixel.gray { background: #888888; }
+    .pixel.black { background: #000000; }
+
+    @media (max-width: 1150px) { 
+      .dashboard-content { grid-template-columns: 1fr; } 
+      .left-col, .right-col { display: none; } 
+    }
+  </style>
+</head>
+<body>
+  <!-- FASE 1: Dashboard Normal -->
+  <div class="container" id="main-container">
+    <div class="sidebar">
+      <div class="icon selected">🏠</div>
+      <div class="icon">👤</div>
+      <div class="icon">👥</div>
+      <div class="icon">📋</div>
+      <div class="icon">🆙</div>
+      <div class="icon">❓</div>
+    </div>
+    <div class="main-section">
+      <div class="header">
+        <div class="logo" id="main-logo">WALT</div>
+        <input class="search-bar" placeholder="I want to take vacations." id="searchbar">
+        <div class="profile"></div>
+      </div>
+      <div class="dashboard-content" id="dashboard-content">
+        <div class="left-col">
+          <div class="welcome-card" id="welcome-card">
+            👋 Welcome <b>Laura</b><br>
+            <span style="font-weight: 400;font-size:15px;">
+              You're never alone with <b>MoodQ!</b>
+              <a href="#" style="color:#a021d9;">How do you feel today?</a>
+            </span>
+          </div>
+          <div class="badges-card">
+            <b>Your badges</b>
+            <div class="badges-list">
+              <div class="badge">🥇</div>
+              <div class="badge">🌟</div>
+              <div class="badge">👑</div>
+              <div class="badge">🏅</div>
+              <div class="badge">👁️</div>
+            </div>
+          </div>
+          <div class="winners-card">
+            <b>Winners of May</b>
+            <div style="margin-top:10px;font-size:15px;">
+              <b>Operations</b>
+              <div style="margin-top:6px;">
+                <span style="color:#e07cff;">Yuly Dahiana Montes Vanegas</span>
+                <span style="background:#fef3c7;color:#f59e42;border-radius:8px;padding:1px 6px;margin-left:6px;font-weight:700;">Warrior</span>
+              </div>
+              <div>
+                <span style="color:#7c3aed;">Victor Rene Olave Portilla</span>
+                <span style="background:#e0f7fa;color:#42a5f5;border-radius:8px;padding:1px 6px;margin-left:6px;font-weight:700;">Champion</span>
+              </div>
+            </div>
+          </div>
+          <div class="kudos-card">
+            <b>🔥 Kudos Podium of May 🔥</b>
+            <div style="margin-top:7px;">
+              <div>Vanessa Rendon Camero <span style="float:right;">8 🔥</span></div>
+              <div>Daniel Ricardo Ulloa Ospina <span style="float:right;">8 🔥</span></div>
+              <div>Andrea Marcela Dietrich Salem <span style="float:right;">7 🔥</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="center-col">
+          <div class="services">
+            <div class="service-card"><span class="emoji">🌴</span>Time Off</div>
+            <div class="service-card"><span class="emoji">🧠</span>Brain Power</div>
+            <div class="service-card"><span class="emoji">💪</span>Hustle for the Muscle</div>
+            <div class="service-card"><span class="emoji">📈</span>Growth AI</div>
+            <div class="service-card"><span class="emoji">🇺🇸</span>ETP</div>
+            <div class="service-card"><span class="emoji">🏢</span>Company Directory</div>
+          </div>
+          <div class="post-card">
+            <div class="post-header">
+              <div class="post-profile"></div>
+              <div><b>Pepito Perez</b> <span class="post-badges">9 Badges</span></div>
+              <div style="margin-left:auto;font-size:13px;color:#888;">19 Jun, 2025</div>
+            </div>
+            <div class="post-content">
+              My view today! working remotely😍<br>
+            </div>
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='160'%3E%3Crect width='250' height='160' fill='%23e0e7ff'/%3E%3Ctext x='125' y='80' text-anchor='middle' fill='%237c3aed' font-family='Arial' font-size='14'%3ERemote Work View%3C/text%3E%3C/svg%3E" alt="Remote work view">
+          </div>
+          <div style="color:#a6accd;font-size:13px;letter-spacing:.04em;">Comparte tu logro con tu equipo 💬</div>
+        </div>
+        <div class="right-col">
+          <div class="events-card">
+            <div class="events-title">Upcoming events <a class="see-all" href="#">See all</a></div>
+            <div class="event-item">
+              <div class="event-date">Jun 26</div>
+              <div>BA Labs 🌱 - Giving and Receiving Feedback<br>
+                <span style="color:#888;">Thursday, June 26, 11:00 AM - 12:00 PM</span></div>
+            </div>
+            <button style="margin-top:10px;padding:8px 22px;background:#fff0e3;color:#e07cff;border:1.5px solid #e07cff;border-radius:8px;font-weight:600;cursor:pointer;">Book Here</button>
+          </div>
+          <div class="out-team-card">
+            <b>Who's out of your team</b> <a class="see-all" href="#">See all</a>
+            <div style="color:#aaa;font-size:15px;margin-top:9px;">No team members are out</div>
+          </div>
+          <div class="celebrations-card">
+            <b>Celebrations</b> <a class="see-all" href="#">See all</a>
+            <div style="color:#aaa;font-size:15px;margin-top:9px;">No celebrations today</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlays para efectos -->
+  <div class="static" id="static-overlay"></div>
+  <div class="error-overlay" id="error-overlay">
+    <div class="glitch" data-text="System Error!">System Error!</div>
+    <div style="font-size:1.1rem;margin-top:22px;">Dashboard corrupted<br> Please reload or contact admin.<br><span style="font-size:0.88rem;opacity:.68;">[Code: GLITCH-404]</span></div>
+  </div>
+
+  <!-- FASE 2: BSOD -->
+  <div id="bsod-overlay" style="display:none;flex-direction:column;align-items:center;justify-content:center;">
+    <div id="bsod-content">
+      <div style="font-size:4rem; line-height:1;">:(</div>
+      <div style="margin:18px 0 32px 0; font-size:1.22em;">
+        Your PC ran into a problem and needs to restart.<br>
+        We're just collecting some error info, and then we'll restart for you.<br><br>
+        <span style="font-size:1rem;">For more information, search online later for this error: <b>WALT_GLITCH_FAKE_ERROR</b></span>
+      </div>
+      <button id="bsod-btn-move">Restart</button>
+    </div>
+  </div>
+
+  <!-- FASE 3: Glitchy aparece después del reinicio -->
+  <canvas id="glitchy-canvas" width="160" height="160"></canvas>
+  <div id="glitchy-dialog">
+    <span id="glitchy-dialog-text">¡Hola! Soy Glitchy, no se asusten… estornudé y me comí unas líneas de código. ¡A-achú!<br><span style="font-size:1.5em;">🤧</span></span>
+  </div>
+
+  <!-- FASE 4: Escena final -->
+  <div id="final-scene">
+    <div id="scene">
+      <div id="destroyed-ui"></div>
+      <div id="static-final"></div>
+      <canvas id="glitchy-final" width="160" height="160"></canvas>
+      <div id="snack"></div>
+      <div id="walt-holder"></div>
+      <div id="portal">
+        <div id="portal-flame"></div>
+      </div>
+      <div id="dialogue"></div>
+      <button id="skip-btn">Omitir</button>
+    </div>
+  </div>
+
+  <!-- Cursor personalizado -->
+  <div id="custom-cursor"></div>
+
+  <!-- Botón Comenzar (fuera del scene para que esté en la pantalla completa) -->
+  <button id="start-btn" style="position:fixed; top:20px; right:20px; background:#e07cff; color:#fff; border:none; border-radius:24px; font-weight:700; padding:12px 28px; font-size:1.1rem; cursor:pointer; z-index:99999; box-shadow:0 4px 16px #e07cff55; display:none;" onclick="window.location.href='portal.html'">🎮 Comenzar</button>
+
+  <script>
+    // === VARIABLES GLOBALES ===
+    let moveCount = 0;
+    let glitchActivated = false;
+    let currentPhase = 1;
+
+    // === SPRITES ===
+    const glitchyMatrix = [
+      ['.','.','.','.','.','B','B','B','B','B','.','.','.','.','.','.'],
+      ['.','.','.','B','C','C','C','C','C','C','B','B','.','.','.','.'],
+      ['.','.','B','C','C','C','C','C','C','C','C','C','B','B','.','.'],
+      ['.','B','C','C','G','C','C','C','C','C','G','C','C','B','.','.'],
+      ['B','C','C','C','C','C','O','C','C','O','C','C','C','C','B','.'],
+      ['B','C','G','C','C','P','O','C','C','P','O','G','C','C','B','.'],
+      ['B','C','C','C','C','C','C','C','C','C','C','C','C','G','B','.'],
+      ['B','C','C','C','M','M','M','C','C','M','M','M','C','C','B','.'],
+      ['B','C','C','C','C','C','C','C','C','C','C','C','C','C','B','.'],
+      ['B','G','C','C','C','C','C','C','C','C','C','C','C','G','B','.'],
+      ['.','B','C','G','C','C','C','C','C','C','C','G','C','B','.','.'],
+      ['.','B','C','C','C','C','C','C','C','C','C','C','C','B','.','.'],
+      ['.','B','G','C','C','C','C','C','C','C','C','C','G','B','.','.'],
+      ['.','.','B','C','C','C','C','C','C','C','C','C','B','.','.','.'],
+      ['.','.','.','B','C','C','C','C','C','C','B','B','.','.','.','.'],
+      ['.','.','.','.','B','B','B','B','B','B','.','.','.','.','.','.'],
+    ];
+    const colorMap = {
+      '.': 'rgba(0,0,0,0)',
+      'B': '#36304a',
+      'C': '#b39ddb',
+      'G': '#00e5ff',
+      'O': '#fffde7',
+      'P': '#31234e',
+      'M': '#ff4081',
+    };
+
+    // Walt sprite HTML
+    const waltHTML = `<div class="robot" id="walt-robot">
+      <!-- Sprite de Walt aquí - pega tu sprite completo -->
+    </div>`;
+
+    // === FUNCIONES DE DIBUJO ===
+    function drawGlitchy(canvasId, x=0, y=0) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let j=0;j<glitchyMatrix.length;j++) {
+        for(let i=0;i<glitchyMatrix[j].length;i++) {
+          let color = colorMap[glitchyMatrix[j][i]];
+          if (color && color!=='rgba(0,0,0,0)') {
+            ctx.fillStyle = color;
+            ctx.fillRect(i*10,j*10,10,10);
+          }
+        }
+      }
+    }
+
+    // === FASE 1: DASHBOARD NORMAL Y GLITCH ===
+    document.body.classList.add('hide-real-cursor');
+    const customCursor = document.getElementById('custom-cursor');
+    customCursor.style.display = 'block';
+    
+    document.addEventListener('mousemove', function(e){
+      customCursor.style.left = e.clientX + "px";
+      customCursor.style.top = e.clientY + "px";
+      if (!glitchActivated) moveCount++;
+    });
+
+    function activateGlitch() {
+      glitchActivated = true;
+      document.body.style.background = "#161326";
+      document.querySelector('.header').style.background = "#161326";
+      document.getElementById('dashboard-content').style.background = "#161326";
+      document.getElementById('static-overlay').style.display = 'block';
+      document.getElementById('main-logo').classList.add('glitch');
+      document.getElementById('main-logo').setAttribute('data-text','WALT');
+      document.getElementById('welcome-card').classList.add('glitch');
+      document.getElementById('welcome-card').setAttribute('data-text','👾 System Error!');
+      
+      let allTitles = document.querySelectorAll('.events-title, .see-all, .service-card, .celebrations-card > b, .out-team-card > b');
+      allTitles.forEach(t => { 
+        t.classList.add('glitch'); 
+        t.setAttribute('data-text', t.textContent); 
+      });
+      
+      setTimeout(()=>{
+        document.getElementById('error-overlay').classList.add('show');
+        setTimeout(() => {
+          let blackout = document.createElement('div');
+          blackout.style.position = 'fixed';
+          blackout.style.inset = '0';
+          blackout.style.background = '#090b18';
+          blackout.style.zIndex = 19000;
+          blackout.style.opacity = '0';
+          blackout.style.transition = 'opacity 0.9s';
+          document.body.appendChild(blackout);
+          
+          setTimeout(() => {
+            blackout.style.opacity = '1';
+            setTimeout(() => {
+              showBSOD();
+              blackout.remove();
+              document.getElementById('error-overlay').style.display = 'none';
+              document.getElementById('static-overlay').style.display = 'none';
+              customCursor.style.display = 'none';
+            }, 900);
+          }, 40);
+        }, 2000);
+      }, 1100);
+      
+      document.body.style.pointerEvents = 'none';
+      document.getElementById('error-overlay').style.pointerEvents = 'all';
+    }
+
+    document.addEventListener('click', function(){
+      if (glitchActivated) return;
+      if (moveCount > 10) {
+        activateGlitch();
+      }
+    });
+
+    // === FASE 2: BSOD ===
+    function showBSOD() {
+      currentPhase = 2;
+      document.getElementById('bsod-overlay').style.display = 'flex';
+      setTimeout(initButtonRunaway, 200);
+    }
+
+    function initButtonRunaway() {
+      const bsodBtn = document.getElementById('bsod-btn-move');
+      const bsodContent = document.getElementById('bsod-content');
+      let running = false;
+
+      // Auto-avanzar después de 8 segundos
+      setTimeout(() => {
+        restartDashboard();
+      }, 8000);
+
+      function moveBtn(e) {
+        const btnRect = bsodBtn.getBoundingClientRect();
+        const btnCenterX = btnRect.left + btnRect.width / 2;
+        const btnCenterY = btnRect.top + btnRect.height / 2;
+        
+        const mouseX = e.clientX;
+        const mouseY = e.clientY;
+        
+        const distance = Math.sqrt(
+          Math.pow(mouseX - btnCenterX, 2) + 
+          Math.pow(mouseY - btnCenterY, 2)
+        );
+        
+        // Si el mouse está cerca del botón (menos de 120px)
+        if (distance < 120 && !running) {
+          running = true;
+          
+          const containerRect = bsodContent.getBoundingClientRect();
+          const containerWidth = containerRect.width;
+          const containerHeight = containerRect.height;
+          
+          // Calcular nueva posición aleatoria
+          let newLeft = Math.random() * (containerWidth - 150) + 20;
+          let newTop = Math.random() * (containerHeight - 150) + 50;
+          
+          // Asegurar que se mueva lejos del mouse
+          if (Math.abs(newLeft - (mouseX - containerRect.left)) < 150) {
+            newLeft = mouseX > containerRect.left + containerWidth/2 ? 20 : containerWidth - 150;
+          }
+          if (Math.abs(newTop - (mouseY - containerRect.top)) < 150) {
+            newTop = mouseY > containerRect.top + containerHeight/2 ? 50 : containerHeight - 150;
+          }
+          
+          bsodBtn.style.left = `${newLeft}px`;
+          bsodBtn.style.top = `${newTop}px`;
+          bsodBtn.style.transform = 'none';
+          
+          setTimeout(() => { running = false; }, 200);
+        }
+      }
+      
+      // Posición inicial
+      bsodBtn.style.position = 'absolute';
+      bsodBtn.style.left = '50%';
+      bsodBtn.style.top = '70%';
+      bsodBtn.style.transform = 'translate(-50%, -50%)';
+      
+      // Hacer que el contenedor tenga posición relativa
+      bsodContent.style.position = 'relative';
+      
+      // Eventos
+      document.addEventListener('mousemove', moveBtn);
+      
+      // Si logran hacer clic (casi imposible)
+      bsodBtn.onclick = function(e) {
+        e.stopPropagation();
+        restartDashboard();
+      };
+    }
+
+    // === FASE 3: DASHBOARD REINICIADO CON GLITCHY ===
+    function restartDashboard() {
+      currentPhase = 3;
+      document.getElementById('bsod-overlay').style.display = 'none';
+      document.getElementById('main-container').style.display = 'flex';
+      
+      // Reactivar pointer events
+      document.body.style.pointerEvents = 'auto';
+      
+      // Aplicar estilos glitcheados
+      document.body.classList.add('glitch-reboot');
+      
+      // Cambiar textos a versión glitcheada
+      document.getElementById('main-logo').innerHTML = 'WALT<span style="color:#00e5ff;">?</span>';
+      document.getElementById('searchbar').value = 'GL1TCH...';
+      document.getElementById('welcome-card').innerHTML = '👋 Bienvenid# <b>L@ur@</b><br><span style="font-weight: 400;font-size:15px;">Nunc4 est@s sol@ con <b>MooQ!</b><a href="#" style="color:#00e5ff;">¿Cómo te sient3s hoy?</a></span>';
+      
+      // Animar iconos
+      document.querySelectorAll('.sidebar .icon').forEach(icon => {
+        icon.classList.add('wiggle');
+      });
+      
+      // Mostrar Glitchy después de un momento
+      setTimeout(() => {
+        document.getElementById('glitchy-canvas').style.display = "block";
+        drawGlitchy('glitchy-canvas');
+        
+        let dialog = document.getElementById('glitchy-dialog');
+        dialog.classList.add('show');
+        
+        // Efecto estornudo
+        setTimeout(() => { 
+          dialog.classList.remove('show'); 
+          setTimeout(()=>dialog.classList.add('show'),300)
+        }, 1400);
+        
+        // Transición a escena final
+        setTimeout(() => {
+          transitionToFinalScene();
+        }, 4000);
+      }, 1300);
+    }
+
+    // === FASE 4: ESCENA FINAL ===
+    function transitionToFinalScene() {
+      currentPhase = 4;
+      
+      // Asegurarse de que los pointer events estén activos
+      document.body.style.pointerEvents = 'auto';
+      
+      // Mostrar el botón comenzar
+      document.getElementById('start-btn').style.display = 'block';
+      
+      // Fade out
+      let fadeOut = document.createElement('div');
+      fadeOut.style.position = 'fixed';
+      fadeOut.style.inset = '0';
+      fadeOut.style.background = '#181826';
+      fadeOut.style.zIndex = 25000;
+      fadeOut.style.opacity = '0';
+      fadeOut.style.transition = 'opacity 1s';
+      document.body.appendChild(fadeOut);
+      
+      setTimeout(() => {
+        fadeOut.style.opacity = '1';
+        setTimeout(() => {
+          document.getElementById('main-container').style.display = 'none';
+          document.getElementById('glitchy-canvas').style.display = 'none';
+          document.getElementById('glitchy-dialog').style.display = 'none';
+          document.getElementById('final-scene').style.display = 'flex';
+          fadeOut.remove();
+          
+          // Iniciar secuencia final
+          playFinalSequence();
+        }, 1000);
+      }, 50);
+    }
+
+    function playFinalSequence() {
+      const dialogueBox = document.getElementById("dialogue");
+      const snack = document.getElementById("snack");
+      const glitchyCanvas = document.getElementById("glitchy-final");
+      const waltHolder = document.getElementById("walt-holder");
+      const portal = document.getElementById("portal");
+      const skipBtn = document.getElementById("skip-btn");
+      
+      // Asegurarse de que los pointer events estén activos
+      document.body.style.pointerEvents = 'auto';
+      
+      // Preparar Walt
+      waltHolder.innerHTML = waltHTML;
+      
+      // Dibujar Glitchy
+      drawGlitchy('glitchy-final');
+      
+      // Configurar estados iniciales
+      dialogueBox.style.opacity = "0";
+      waltHolder.style.opacity = 0;
+      portal.style.opacity = 0;
+      
+      // Hacer el botón omitir funcional
+      skipBtn.style.display = "block";
+      skipBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        window.location.href = "portal.html";
+      });
+      
+      function showDialogue(text, time=1900) {
+        dialogueBox.innerHTML = text;
+        dialogueBox.style.opacity = "1";
+        setTimeout(()=>{dialogueBox.style.opacity="0";}, time);
+      }
+      
+      // Secuencia
+      setTimeout(() => {
+        // 1. Página destruida
+        showDialogue("¡ERROR! El dashboard fue destruido...<br><small style='opacity:.66'>[Algunos elementos parpadean y desaparecen]</small>", 1800);
+        
+        setTimeout(()=>{
+          // 2. Glitchy come el snack
+          showDialogue("¿Eh? ¿Qué es esto? <b>*ÑAM* ¡Uy, sabía a bit podrido!*</b>", 2000);
+          
+          setTimeout(()=>{
+            snack.style.opacity = 0;
+            sneezeEffect();
+            showDialogue("<b>*A-A-ATCHUU!* 🤧</b><br>¡Ups! Creo que rompí algo... y me dio gripa rara.", 2300);
+            
+            // 3. Aparece Walt
+            setTimeout(()=>{
+              waltHolder.style.opacity = 1;
+              waltHolder.style.left = "340px";
+              showDialogue("WALT: <b>¡Detente ahí, Glitchy! ¿Qué hiciste con el dashboard?</b>", 2500);
+              
+              // 4. Portal y huida
+              setTimeout(()=>{
+                portal.style.display = "block";
+                portal.style.opacity = 1;
+                showDialogue("GLITCHY: Ups, perdón, WALT... <br>¡Me comí unas líneas de código! Si quieres arreglar esto, <b>atrápame si puedes en los Badge Realms</b>...<br>¡Atchuu! 🤧", 2900);
+                
+                // 5. Glitchy se mueve al portal
+                setTimeout(()=>{
+                  animateGlitchyToPortal();
+                  setTimeout(()=>{
+                    glitchyCanvas.style.opacity = 0;
+                    portal.style.opacity = 0;
+                    setTimeout(()=>{endIntro();}, 1100);
+                  }, 1200);
+                }, 2300);
+              }, 3100);
+            }, 2300);
+          }, 1500);
+        }, 2200);
+      }, 500);
+    }
+
+    function sneezeEffect() {
+      let flashes = 0;
+      const scene = document.getElementById('scene');
+      function flash() {
+        if(flashes++>5) {scene.style.filter='';return;}
+        scene.style.filter = flashes%2?'contrast(2.3) hue-rotate(180deg) saturate(3)':'';
+        setTimeout(flash, 70);
+      }
+      flash();
+    }
+
+    function animateGlitchyToPortal() {
+      const glitchyCanvas = document.getElementById("glitchy-final");
+      let start = {x:56, y:112};
+      let end = {x:420, y:155};
+      let steps = 40, step = 0;
+      function move() {
+        let x = start.x + (end.x - start.x) * (step/steps);
+        let y = start.y + (end.y - start.y) * (step/steps) + Math.sin(step/3)*8;
+        glitchyCanvas.style.left = `${x}px`;
+        glitchyCanvas.style.top = `${y}px`;
+        step++;
+        if(step<=steps) requestAnimationFrame(move);
+      }
+      move();
+    }
+
+    function endIntro() {
+      const dialogueBox = document.getElementById("dialogue");
+      
+      dialogueBox.innerHTML = "<b>¡La persecución ha comenzado!</b>";
+      dialogueBox.style.opacity = "1";
+    }
+
+    function showDialogue(text, time) {
+      const dialogueBox = document.getElementById("dialogue");
+      dialogueBox.innerHTML = text;
+      dialogueBox.style.opacity = "1";
+      if(time !== 99999) {
+        setTimeout(()=>{dialogueBox.style.opacity="0";}, time);
+      }
+    }
+  </script>
+</body>
+</html>

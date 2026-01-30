@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Pantalla de Portal</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;700&display=swap');
+
+body { 
+  background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 30%, #fecfef 70%, #f093fb 100%);
+  margin: 0; 
+  min-height: 100vh; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Nubes flotantes */
+.clouds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cloud {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 50px;
+  opacity: 0.7;
+  animation: float-cloud 20s infinite linear;
+}
+
+.cloud::before,
+.cloud::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 50px;
+}
+
+.cloud1 {
+  width: 80px;
+  height: 30px;
+  top: 20%;
+  animation-duration: 25s;
+}
+
+.cloud1::before {
+  width: 50px;
+  height: 50px;
+  top: -25px;
+  left: 10px;
+}
+
+.cloud1::after {
+  width: 60px;
+  height: 35px;
+  top: -15px;
+  right: 10px;
+}
+
+.cloud2 {
+  width: 100px;
+  height: 40px;
+  top: 60%;
+  animation-duration: 30s;
+  animation-delay: -10s;
+}
+
+.cloud2::before {
+  width: 60px;
+  height: 60px;
+  top: -30px;
+  left: 15px;
+}
+
+.cloud2::after {
+  width: 70px;
+  height: 40px;
+  top: -20px;
+  right: 15px;
+}
+
+@keyframes float-cloud {
+  0% { transform: translateX(-150px); }
+  100% { transform: translateX(calc(100vw + 150px)); }
+}
+
+/* Estrellas brillantes */
+.stars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.star {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #fff;
+  border-radius: 50%;
+  animation: sparkle 3s infinite;
+}
+
+@keyframes sparkle {
+  0%, 100% { 
+    opacity: 0.3; 
+    transform: scale(1) rotate(0deg);
+  }
+  50% { 
+    opacity: 1; 
+    transform: scale(1.5) rotate(180deg);
+  }
+}
+
+/* Partículas rosadas flotantes */
+.particles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: rgba(255, 182, 193, 0.8);
+  border-radius: 50%;
+  animation: float-up 12s infinite linear;
+}
+
+@keyframes float-up {
+  0% {
+    transform: translateY(100vh) translateX(-30px) rotate(0deg);
+    opacity: 0;
+  }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% {
+    transform: translateY(-100vh) translateX(30px) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* Contenedor principal */
+.portal-container {
+  position: relative;
+  z-index: 10;
+  text-align: center;
+}
+
+/* Área del portal con imagen */
+.portal-area {
+  width: 740px;
+  height: 740px;
+  border-radius: 25px;
+  box-shadow: 
+    0 0 60px 20px rgba(255, 182, 193, 0.4),
+    0 0 100px 30px rgba(255, 192, 203, 0.2),
+    inset 0 0 30px rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 182, 193, 0.3) 100%);
+  border: 4px solid rgba(255, 182, 193, 0.6);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding-top: 120px;
+}
+
+.portal-area::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  right: -6px;
+  bottom: -6px;
+  border-radius: 30px;
+  background: linear-gradient(45deg, #ffb6c1, #ffc0cb, #ffb6c1);
+  z-index: -1;
+  animation: border-glow 4s ease-in-out infinite alternate;
+}
+
+@keyframes border-glow {
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+/* Texto editable sobre la imagen - REMOVIDO */
+
+/* Imagen del portal */
+.portal-image {
+  width: 400px;
+  height: 400px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 30px rgba(255, 182, 193, 0.8));
+  animation: portal-float 4s ease-in-out infinite;
+  position: relative;
+  margin-top: -50px;
+}
+
+@keyframes portal-float {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.02);
+  }
+}
+
+/* Efectos de partículas internas */
+.portal-sparkles {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sparkle {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: #fff;
+  border-radius: 50%;
+  animation: sparkle-move 6s linear infinite;
+}
+
+@keyframes sparkle-move {
+  0% {
+    transform: translate(0, 0) scale(0);
+    opacity: 0;
+  }
+  10% {
+    transform: translate(10px, -10px) scale(1);
+    opacity: 1;
+  }
+  90% {
+    transform: translate(100px, -100px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(120px, -120px) scale(0);
+    opacity: 0;
+  }
+}
+
+/* Burbujas de diálogo */
+.speech-bubble {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.95);
+  border: 3px solid #ffb6c1;
+  border-radius: 20px;
+  padding: 15px 25px;
+  font-family: 'Comfortaa', sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: #ff69b4;
+  box-shadow: 
+    0 5px 20px rgba(255, 105, 180, 0.3),
+    0 0 30px rgba(255, 182, 193, 0.4);
+  opacity: 0;
+  transition: all 0.5s ease;
+  max-width: 300px;
+  text-align: center;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 15px solid transparent;
+  border-right: 15px solid transparent;
+  border-bottom: 15px solid rgba(255, 255, 255, 0.95);
+  filter: drop-shadow(0 -5px 10px rgba(255, 105, 180, 0.2));
+}
+
+.speech-bubble::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-bottom: 12px solid #ffb6c1;
+}
+
+.speech-bubble.bubble1 {
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px) scale(0.8);
+}
+
+.speech-bubble.bubble2 {
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px) scale(0.8);
+}
+
+.speech-bubble.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+/* Animación de bounce para las burbujas */
+@keyframes bubble-bounce {
+  0%, 100% {
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-5px) scale(1.02);
+  }
+}
+
+.speech-bubble.show {
+  animation: bubble-bounce 2s ease-in-out infinite;
+}
+
+#jugar { 
+  position: fixed;
+  bottom: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px; 
+  font-family: 'Comfortaa', sans-serif;
+  font-weight: 700;
+  border-radius: 25px; 
+  background: linear-gradient(135deg, #ffb6c1 0%, #ffc0cb 50%, #ffb6c1 100%);
+  border: 3px solid #ff69b4;
+  color: #fff;
+  padding: 18px 45px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  box-shadow: 
+    0 10px 30px rgba(255, 105, 180, 0.4),
+    0 0 40px rgba(255, 182, 193, 0.6);
+  transition: all 0.3s ease;
+  overflow: hidden;
+  z-index: 1000;
+  text-shadow: 0 2px 4px rgba(255, 20, 147, 0.3);
+  animation: fadeInUp 0.8s ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0px);
+  }
+}
+
+#jugar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transition: left 0.5s ease;
+}
+
+#jugar:hover {
+  transform: translateX(-50%) translateY(-5px) scale(1.05);
+  box-shadow: 
+    0 15px 40px rgba(255, 105, 180, 0.6),
+    0 0 60px rgba(255, 182, 193, 0.8);
+  border-color: #ff1493;
+}
+
+#jugar:hover::before {
+  left: 100%;
+}
+
+#jugar:active {
+  transform: translateX(-50%) translateY(-2px) scale(1.02);
+}
+
+/* Efectos de luz ambiental dreamy */
+.ambient-light {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 900px;
+  height: 900px;
+  background: radial-gradient(circle, rgba(255, 182, 193, 0.15) 0%, transparent 70%);
+  transform: translate(-50%, -50%);
+  animation: pulse-dreamy 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pulse-dreamy {
+  0%, 100% { 
+    opacity: 0.4;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% { 
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+/* Texto título dreamy */
+.portal-title {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Comfortaa', sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+  color: #ff69b4;
+  text-shadow: 
+    0 0 20px #ffb6c1,
+    0 0 40px rgba(255, 182, 193, 0.6);
+  animation: title-glow-dreamy 4s ease-in-out infinite alternate;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+@keyframes title-glow-dreamy {
+  0% { 
+    text-shadow: 
+      0 0 20px #ffb6c1,
+      0 0 40px rgba(255, 182, 193, 0.6);
+  }
+  100% { 
+    text-shadow: 
+      0 0 30px #ffb6c1,
+      0 0 60px rgba(255, 182, 193, 0.9),
+      0 0 80px rgba(255, 105, 180, 0.4);
+  }
+}
+
+/* Múltiples nubes de diferentes tamaños */
+.cloud3 {
+  width: 120px;
+  height: 50px;
+  top: 10%;
+  animation-duration: 35s;
+  animation-delay: -20s;
+}
+
+.cloud3::before {
+  width: 70px;
+  height: 70px;
+  top: -35px;
+  left: 20px;
+}
+
+.cloud3::after {
+  width: 80px;
+  height: 45px;
+  top: -25px;
+  right: 20px;
+}
+
+.cloud4 {
+  width: 90px;
+  height: 35px;
+  top: 75%;
+  animation-duration: 28s;
+  animation-delay: -15s;
+}
+
+.cloud4::before {
+  width: 55px;
+  height: 55px;
+  top: -27px;
+  left: 12px;
+}
+
+.cloud4::after {
+  width: 65px;
+  height: 38px;
+  top: -18px;
+  right: 12px;
+}
+
+/* Responsivo */
+@media (max-width: 768px) {
+  .portal-area {
+    width: 500px;
+    height: 500px;
+  }
+  
+  .portal-image {
+    width: 300px;
+    height: 300px;
+  }
+  
+  .portal-text {
+    font-size: 32px;
+    top: 60px;
+  }
+  
+  .portal-title {
+    font-size: 22px;
+    top: -60px;
+  }
+  
+  #jugar {
+    font-size: 18px;
+    padding: 15px 35px;
+  }
+}
+
+@media (max-width: 480px) {
+  .portal-area {
+    width: 350px;
+    height: 350px;
+  }
+  
+  .portal-image {
+    width: 200px;
+    height: 200px;
+  }
+  
+  .portal-text {
+    font-size: 24px;
+    top: 40px;
+  }
+  
+  .portal-title {
+    font-size: 18px;
+    top: -50px;
+  }
+  
+  #jugar {
+    font-size: 16px;
+    padding: 12px 25px;
+  }
+}
+</style>
+</head>
+<body>
+<!-- Nubes flotantes -->
+<div class="clouds">
+  <div class="cloud cloud1"></div>
+  <div class="cloud cloud2"></div>
+  <div class="cloud cloud3"></div>
+  <div class="cloud cloud4"></div>
+</div>
+
+<!-- Estrellas brillantes -->
+<div class="stars" id="stars"></div>
+
+<!-- Partículas rosadas -->
+<div class="particles" id="particles"></div>
+
+<!-- Luz ambiental dreamy -->
+<div class="ambient-light"></div>
+
+<div class="portal-container">
+  <div class="portal-title">Portal de Ensueño</div>
+  <div class="portal-area">
+    <!-- Burbujas de diálogo arriba de la imagen -->
+    <div class="speech-bubble bubble1" id="bubble1">
+      Bienvenido al Mood Portal
+    </div>
+    
+    <div class="speech-bubble bubble2" id="bubble2">
+      ¿Sabías que este badge se desbloquea respondiendo a MoodQ constantemente?
+    </div>
+    
+    <!-- Imagen del portal -->
+    <img class="portal-image" src="perritopantalladecarga2.gif" alt="Portal">
+    
+    <!-- Partículas internas -->
+    <div class="portal-sparkles" id="portalSparkles"></div>
+  </div>
+  <button id="jugar" onclick="window.location.href='nivel2.html'">Nivel 2</button>
+</div>
+
+<script>
+// Crear estrellas brillantes
+function createStars() {
+  const starsContainer = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    star.style.left = Math.random() * 100 + '%';
+    star.style.top = Math.random() * 100 + '%';
+    star.style.animationDelay = Math.random() * 3 + 's';
+    star.style.animationDuration = (Math.random() * 2 + 2) + 's';
+    starsContainer.appendChild(star);
+  }
+}
+
+// Crear partículas rosadas
+function createParticles() {
+  const particlesContainer = document.getElementById('particles');
+  setInterval(() => {
+    const particle = document.createElement('div');
+    particle.className = 'particle';
+    particle.style.left = Math.random() * 100 + '%';
+    particle.style.animationDuration = (Math.random() * 6 + 8) + 's';
+    particlesContainer.appendChild(particle);
+    
+    setTimeout(() => {
+      particle.remove();
+    }, 12000);
+  }, 400);
+}
+
+// Crear sparkles internos en el portal
+function createPortalSparkles() {
+  const sparklesContainer = document.getElementById('portalSparkles');
+  setInterval(() => {
+    const sparkle = document.createElement('div');
+    sparkle.className = 'sparkle';
+    sparkle.style.left = Math.random() * 100 + '%';
+    sparkle.style.top = Math.random() * 100 + '%';
+    sparkle.style.animationDelay = Math.random() * 2 + 's';
+    sparklesContainer.appendChild(sparkle);
+    
+    setTimeout(() => {
+      sparkle.remove();
+    }, 6000);
+  }, 500);
+}
+
+// Inicializar efectos
+createStars();
+createParticles();
+createPortalSparkles();
+
+// Efecto de aparición suave al cargar
+window.addEventListener('load', () => {
+  // Removido para evitar el bug de animación
+});
+
+// Animación de las burbujas de diálogo
+function showSpeechBubbles() {
+  const bubble1 = document.getElementById('bubble1');
+  const bubble2 = document.getElementById('bubble2');
+  
+  // Mostrar primera burbuja después de 2 segundos
+  setTimeout(() => {
+    bubble1.classList.add('show');
+  }, 2000);
+  
+  // Ocultar primera burbuja después de 5 segundos
+  setTimeout(() => {
+    bubble1.classList.remove('show');
+  }, 5000);
+  
+  // Mostrar segunda burbuja después de 6 segundos
+  setTimeout(() => {
+    bubble2.classList.add('show');
+  }, 6000);
+  
+  // Ocultar segunda burbuja después de 10 segundos
+  setTimeout(() => {
+    bubble2.classList.remove('show');
+  }, 10000);
+  
+  // Repetir el ciclo cada 15 segundos
+  setInterval(() => {
+    setTimeout(() => {
+      bubble1.classList.add('show');
+    }, 0);
+    
+    setTimeout(() => {
+      bubble1.classList.remove('show');
+    }, 3000);
+    
+    setTimeout(() => {
+      bubble2.classList.add('show');
+    }, 4000);
+    
+    setTimeout(() => {
+      bubble2.classList.remove('show');
+    }, 8000);
+  }, 15000);
+}
+
+// Iniciar las burbujas de diálogo
+showSpeechBubbles();
+</script>
+</body>
+</html>
